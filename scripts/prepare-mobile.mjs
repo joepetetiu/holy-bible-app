@@ -82,8 +82,8 @@ copyDir(biblesSrc, biblesDest, (name, fullPath) => {
   return true;
 });
 
-if (!selectedLangs && copiedBundles !== 35) {
-  throw new Error(`Expected all 35 offline Bible bundles, but found ${copiedBundles}!`);
+if (!selectedLangs && copiedBundles !== 38) {
+  throw new Error(`Expected all 38 offline Bible bundles, but found ${copiedBundles}!`);
 }
 
 console.log(`✓ Prepared 100% offline www/ with ${copiedBundles} embedded Bible editions:`);

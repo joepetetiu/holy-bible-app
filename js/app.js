@@ -320,7 +320,7 @@
       document.title = `${name} ${state.chapter} — ${t('brandTitle')}`;
     } else {
       el.btnLocationPill.style.display = 'none';
-      document.title = `${t('brandTitle')} — 33 Languages · 35 Editions`;
+      document.title = `${t('brandTitle')} — 33 Languages · 38 Editions`;
     }
   }
 
@@ -583,10 +583,10 @@
 
     // Quick language bar pills filtered by region tab on Home
     const regionTabs = [
-      { id: 'ALL', label: 'All 35' },
+      { id: 'ALL', label: 'All 38' },
       { id: 'philippine', label: 'Philippines (5)' },
       { id: 'asia', label: 'Asia & Middle East (11)' },
-      { id: 'westeurope', label: 'W. Europe & Latin (11)' },
+      { id: 'westeurope', label: 'English & W. Europe (14)' },
       { id: 'nordeast', label: 'Nordic & E. Europe (8)' }
     ];
     const visibleQuickIds = CB.TRANSLATION_ORDER.filter(id =>
@@ -653,7 +653,7 @@
           </div>
 
           <div class="hero-stats">
-            <span class="stat-chip"><strong>33</strong> Languages · <strong>35</strong> Editions</span>
+            <span class="stat-chip"><strong>33</strong> Languages · <strong>38</strong> Editions</span>
             <span class="stat-chip"><strong>${is66 ? '66' : '73'}</strong> Books Active (${is66 ? 'Standard' : '+ Deuterocanon'})</span>
             <span class="stat-chip"><strong>${manifestStats.totalVerses.toLocaleString()}</strong> Native Verses</span>
             <span class="stat-chip">Active: <strong>${escHtml(transInfo.name)}</strong></span>
@@ -772,7 +772,7 @@
         `}
 
         <p class="colophon">
-          The Holy Bible · 33 Languages · 35 Complete Offline Editions (1,139,519 verses) · Supports both 66-Book Standard & 73-Book Full Canons · Web, Android & iPhone.
+          The Holy Bible · 33 Languages · 38 Complete Offline Editions (1,232,682 verses) · Supports both 66-Book Standard & 73-Book Full Canons · Web, Android & iPhone.
         </p>
       </div>
     `;

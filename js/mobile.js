@@ -159,7 +159,7 @@
     const txt = document.getElementById('offlineStatusText');
     if (!pill || !txt) return;
 
-    const total = (CB.TRANSLATION_ORDER || []).length || 35;
+    const total = (CB.TRANSLATION_ORDER || []).length || 38;
     if (isCapacitorNative() || window.location.protocol === 'file:') {
       pill.classList.remove('syncing');
       pill.classList.add('ready');
@@ -263,7 +263,7 @@
 
     // Prioritize active language + English & Philippine editions first, then cache all remaining editions
     const active = CB.Storage?.getState?.()?.settings?.translation || 'webc';
-    const priority = [active, 'webc', 'kjv', 'dra', 'tgl', 'ceb', 'pam', 'ilo', 'hil'];
+    const priority = [active, 'webc', 'bsb', 'ust', 'bbe', 'kjv', 'dra', 'tgl', 'ceb', 'pam', 'ilo', 'hil'];
     const ordered = [
       ...priority.filter((id, i) => allIds.includes(id) && priority.indexOf(id) === i),
       ...allIds.filter(id => !priority.includes(id))
@@ -363,14 +363,14 @@
             <img src="icons/icon-192.png" alt="The Holy Bible App Icon" class="mobile-app-preview-icon" />
             <div>
               <div class="mobile-app-preview-title">The Holy Bible · 100% Offline App</div>
-              <div class="mobile-app-preview-sub">Version 1.0.0 · 33 Languages · 35 Editions · 66 &amp; 73 Books</div>
+              <div class="mobile-app-preview-sub">Version 1.0.2 · 33 Languages · 38 Editions · 66 &amp; 73 Books</div>
             </div>
           </div>
 
           <div class="mobile-card" style="margin-bottom:12px;">
-            <h3 class="mobile-card-title">✓ All 35 Bible Editions Bundled Offline</h3>
+            <h3 class="mobile-card-title">✓ All 38 Bible Editions Bundled Offline</h3>
             <p class="mobile-card-desc">
-              Every chapter and verse across all <strong>33 languages (35 editions, 1,139,519 verses)</strong> is stored right inside this app—complete reading, search, parallel comparison, bookmarks, highlights, notes, and on-device voice narration work 100% offline with zero internet required.
+              Every chapter and verse across all <strong>33 languages (38 editions, 1,232,682 verses)</strong> is stored right inside this app—complete reading, search, parallel comparison, bookmarks, highlights, notes, and on-device voice narration work 100% offline with zero internet required.
             </p>
           </div>
 
@@ -409,7 +409,7 @@
       const cloudSectionHtml = (lanInfo && lanInfo.hosted === 'cloudflare' && lanInfo.cloudUrl)
         ? `<div class="mobile-card">
             <h3 class="mobile-card-title">☁️ Hosted Live on Cloudflare Global Edge</h3>
-            <p class="mobile-card-desc">Open this link on any Android or iPhone—install to Home Screen and all 35 Bible editions automatically save to your device for 100% offline Airplane-Mode reading:</p>
+            <p class="mobile-card-desc">Open this link on any Android or iPhone—install to Home Screen and all 38 Bible editions automatically save to your device for 100% offline Airplane-Mode reading:</p>
             <div class="lan-url-list">
               <div class="lan-url-row">
                 <code class="lan-url-code">${escHtml(lanInfo.cloudUrl)}</code>
@@ -443,7 +443,7 @@
           <img src="icons/icon-192.png" alt="The Holy Bible App Icon" class="mobile-app-preview-icon" />
           <div>
             <div class="mobile-app-preview-title">The Holy Bible · Mobile App</div>
-            <div class="mobile-app-preview-sub">33 Languages · 35 Editions · 66 & 73 Books · ${escHtml(platformBadge)}</div>
+            <div class="mobile-app-preview-sub">33 Languages · 38 Editions · 66 & 73 Books · ${escHtml(platformBadge)}</div>
           </div>
         </div>
 
@@ -488,8 +488,8 @@
       if (isFileProto || isNative) {
         body.innerHTML = `
           <div class="mobile-card" style="margin-bottom:12px;">
-            <h3 class="mobile-card-title">✓ All 35 Bible Editions Included Offline</h3>
-            <p class="mobile-card-desc">Every language below is already built directly into this app—all 33 languages and 1,139,519 verses work 100% offline in Airplane Mode with zero downloads needed.</p>
+            <h3 class="mobile-card-title">✓ All 38 Bible Editions Included Offline</h3>
+            <p class="mobile-card-desc">Every language below is already built directly into this app—all 33 languages and 1,232,682 verses work 100% offline in Airplane Mode with zero downloads needed.</p>
           </div>
           <div class="offline-pack-list">
             ${CB.TRANSLATION_ORDER.map(id => {
@@ -510,18 +510,19 @@
       }
 
       const savedCount = cachedIds.size;
-      const allSaved = savedCount >= CB.TRANSLATION_ORDER.length;
+      const totalEditions = CB.TRANSLATION_ORDER.length;
+      const allSaved = savedCount >= totalEditions;
       body.innerHTML = `
         <div class="mobile-install-cta" style="margin-bottom:12px;flex-direction:column;align-items:stretch;gap:10px;">
           <div>
-            <strong>Offline Language Packs (${savedCount} / 35 saved on this device)</strong>
-            <p>${bulkDownloading ? escHtml(bulkProgressText || 'Saving offline Bible packs…') : 'Download any language below—or save all 35 at once—for 100% Airplane-Mode reading on Android & iPhone. Any language you open is also saved automatically.'}</p>
+            <strong>Offline Language Packs (${savedCount} / ${totalEditions} saved on this device)</strong>
+            <p>${bulkDownloading ? escHtml(bulkProgressText || 'Saving offline Bible packs…') : `Download any language below—or save all ${totalEditions} at once—for 100% Airplane-Mode reading on Android & iPhone. Any language you open is also saved automatically.`}</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${bulkDownloading
               ? `<button id="btnCancelBulkPack" class="vab-btn" style="padding:8px 14px;font-size:12px;">Stop Download</button>`
-              : `<button id="btnDownloadCorePack" class="btn-primary" style="padding:8px 14px;font-size:12px;" ${!cacheAvailable ? 'disabled' : ''}>Save PH + EN (8)</button>
-                 <button id="btnDownloadAllPacks" class="btn-secondary" style="padding:8px 14px;font-size:12px;" ${!cacheAvailable || allSaved ? 'disabled' : ''}>${allSaved ? '✓ All 35 Saved Offline' : 'Save All 35 Offline'}</button>`
+              : `<button id="btnDownloadCorePack" class="btn-primary" style="padding:8px 14px;font-size:12px;" ${!cacheAvailable ? 'disabled' : ''}>Save PH + EN (11)</button>
+                 <button id="btnDownloadAllPacks" class="btn-secondary" style="padding:8px 14px;font-size:12px;" ${!cacheAvailable || allSaved ? 'disabled' : ''}>${allSaved ? `✓ All ${totalEditions} Saved Offline` : `Save All ${totalEditions} Offline`}</button>`
             }
           </div>
         </div>
@@ -638,7 +639,7 @@
         if (e.target.closest('#btnDownloadCorePack') || e.target.closest('#btnDownloadAllPacks')) {
           if (bulkDownloading) return;
           const isAll = Boolean(e.target.closest('#btnDownloadAllPacks'));
-          const targets = isAll ? CB.TRANSLATION_ORDER : ['webc', 'kjv', 'dra', 'tgl', 'ceb', 'pam', 'ilo', 'hil'];
+          const targets = isAll ? CB.TRANSLATION_ORDER : ['webc', 'bsb', 'ust', 'bbe', 'kjv', 'dra', 'tgl', 'ceb', 'pam', 'ilo', 'hil'];
           const missing = targets.filter(id => !cachedIds.has(id));
           if (!missing.length) {
             appCallbacks.showToast?.('Selected languages are already saved offline!');
@@ -658,7 +659,7 @@
           bulkProgressText = '';
           renderMobileModal();
           if (!bulkCancelRequested) {
-            appCallbacks.showToast?.(isAll ? 'All 35 Bible editions are now saved 100% offline!' : 'Philippine + English offline pack ready!');
+            appCallbacks.showToast?.(isAll ? 'All 38 Bible editions are now saved 100% offline!' : 'Philippine + English offline pack ready!');
           }
         }
       });

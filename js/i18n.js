@@ -4,7 +4,7 @@
   CB.LANGUAGE_GROUPS = [
     { id: 'philippine', label: 'Philippine Languages (5)' },
     { id: 'asia',       label: 'Asia & Middle East (11)' },
-    { id: 'westeurope', label: 'Western, Central Europe & Latin (11)' },
+    { id: 'westeurope', label: 'English, W. Europe & Latin (14)' },
     { id: 'nordeast',   label: 'Nordic & Eastern Europe (8)' }
   ];
 
@@ -13,8 +13,8 @@
     'tgl', 'ceb', 'pam', 'ilo', 'hil',
     // Asia & Middle East (11)
     'zhm', 'zhc', 'zhf', 'kor', 'jpn', 'vie', 'tha', 'ind', 'hin', 'fas', 'arb',
-    // Western, Central Europe & Latin (11)
-    'webc', 'kjv', 'dra', 'lat', 'ita', 'spa', 'fra', 'por', 'deu', 'gsw', 'nld',
+    // English, Western & Central Europe, Latin (14)
+    'webc', 'bsb', 'ust', 'bbe', 'kjv', 'dra', 'lat', 'ita', 'spa', 'fra', 'por', 'deu', 'gsw', 'nld',
     // Nordic & Eastern Europe (8)
     'nob', 'nno', 'swe', 'dan', 'pol', 'lit', 'hrv', 'rus'
   ];
@@ -120,12 +120,30 @@
       psalmSystem: 'hebrew', speechLang: 'ar-SA', speechLangs: ['ar-SA', 'ar-EG', 'ar-AE', 'ar-XA', 'ar'], ttsCode: 'ar', hasDeuterocanon: false
     },
 
-    // ===== WESTERN, CENTRAL EUROPE & LATIN =====
+    // ===== ENGLISH, WESTERN & CENTRAL EUROPE, LATIN =====
     webc: {
       id: 'webc', lang: 'en', group: 'westeurope',
       langLabel: 'English (World English Bible)', pillLabel: 'English', short: 'WEB', badge: '73 Books',
       name: 'World English Bible (Modern English · Full Canon)',
       psalmSystem: 'hebrew', speechLang: 'en-US', speechLangs: ['en-US', 'en-GB', 'en-AU', 'en'], ttsCode: 'en', hasDeuterocanon: true
+    },
+    bsb: {
+      id: 'bsb', lang: 'en', group: 'westeurope',
+      langLabel: 'English (Berean Standard Bible)', pillLabel: 'English', short: 'BSB', badge: '66 Books',
+      name: 'Berean Standard Bible (Contemporary Modern English · 2023)',
+      psalmSystem: 'hebrew', speechLang: 'en-US', speechLangs: ['en-US', 'en-GB', 'en-AU', 'en'], ttsCode: 'en', hasDeuterocanon: false
+    },
+    ust: {
+      id: 'ust', lang: 'en', group: 'westeurope',
+      langLabel: 'English (Easy-Read Simplified · UST)', pillLabel: 'English', short: 'UST', badge: '66 Books',
+      name: 'UnfoldingWord Simplified Text (Thought-for-Thought Everyday English)',
+      psalmSystem: 'hebrew', speechLang: 'en-US', speechLangs: ['en-US', 'en-GB', 'en-AU', 'en'], ttsCode: 'en', hasDeuterocanon: false
+    },
+    bbe: {
+      id: 'bbe', lang: 'en', group: 'westeurope',
+      langLabel: 'English (Basic English · BBE)', pillLabel: 'English', short: 'BBE', badge: '66 Books',
+      name: 'Bible in Basic English (Simple Plain English)',
+      psalmSystem: 'hebrew', speechLang: 'en-GB', speechLangs: ['en-GB', 'en-US', 'en'], ttsCode: 'en', hasDeuterocanon: false
     },
     kjv: {
       id: 'kjv', lang: 'en', group: 'westeurope',
@@ -244,7 +262,7 @@
     en: {
       brandTitle: 'THE HOLY BIBLE',
       brandSub: '33 Languages · Complete Scriptures',
-      heroKicker: '✠ The Sacred Scriptures · 33 Languages · 35 Editions ✠',
+      heroKicker: '✠ The Sacred Scriptures · 33 Languages · 38 Editions ✠',
       heroTitle: 'The Holy Bible',
       heroSubtitle: 'Read, search, listen, and compare the Holy Scriptures side-by-side across 33 world & Philippine languages (66-book standard canon & 73-book full canon)—100% offline for Web, Android & iPhone.',
       continueReading: 'Continue Reading',

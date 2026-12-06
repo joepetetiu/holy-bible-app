@@ -1,11 +1,14 @@
-# The Holy Bible — 33-Language / 35-Edition Complete Offline Web & Mobile App
+# The Holy Bible — 33-Language / 38-Edition Complete Offline Web & Mobile App
 
-A complete, inclusive, 100% offline **Holy Bible** application for **Android (Google Play), iPhone / iPad (Apple App Store), and Web** across **33 languages / 35 editions** (**1,139,519 verified Scripture verses**), supporting both the **66-Book Standard Canon** (39 OT + 27 NT) and the **73-Book Full Canon** (+ 7 Deuterocanonical / Apocryphal books), welcoming readers of all Christian traditions.
+A complete, inclusive, 100% offline **Holy Bible** application for **Android (Google Play), iPhone / iPad (Apple App Store), and Web** across **33 languages / 38 editions** (**1,232,682 verified Scripture verses**), supporting both the **66-Book Standard Canon** (39 OT + 27 NT) and the **73-Book Full Canon** (+ 7 Deuterocanonical / Apocryphal books), welcoming readers of all Christian traditions.
 
-## All 33 Languages / 35 Complete Offline Bible Editions
+## All 33 Languages / 38 Complete Offline Bible Editions
 
-### English Editions (3)
+### English Editions (6)
 - **World English Bible (`WEB`)** — Modern English (**66 & 73 Books**)
+- **Berean Standard Bible (`BSB`, 2023)** — Contemporary Modern English (**Public Domain / CC0 · 66 Books**)
+- **UnfoldingWord Simplified Text (`UST`)** — Thought-for-Thought Everyday Easy-Read English (**CC BY-SA 4.0 · 66 Books**)
+- **Bible in Basic English (`BBE`)** — Simple Plain English (**Public Domain · 66 Books**)
 - **King James Version (`KJV`, 1769)** — Classic Historic English (**66 & 73 Books incl. Apocrypha**)
 - **Douay-Rheims Bible (`DRB`, 1899)** — Traditional Latin Vulgate English (**66 & 73 Books**)
 
