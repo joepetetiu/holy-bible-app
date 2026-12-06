@@ -3,6 +3,7 @@ www/
 android/
 ios/
 .cloudflare/output/
+.wrangler/
 .dev.vars
 *.jks
 *.keystore
