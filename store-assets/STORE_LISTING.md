@@ -10,7 +10,7 @@ Ready-to-paste metadata, verified graphics, privacy declarations (**Data Not Col
 |---|---|
 | **App Name** | `The Holy Bible` |
 | **Bundle ID / Package Name** | `org.holybible.multilang` |
-| **Version** | `1.0.4` (Build / Version Code `4`) |
+| **Version** | `1.0.5` (Build / Version Code `5` — Release-Signed) |
 | **Category** | Google Play: **Books & Reference** · Apple App Store: **Reference** (Secondary: **Books**) |
 | **Price** | Free (No Ads, No In-App Purchases, No Subscriptions) |
 | **Content / Age Rating** | Google Play: **Everyone** · Apple App Store: **4+** |
@@ -70,7 +70,10 @@ holy bible,offline bible,bsb,kjv,tagalog,cebuano,ilocano,kapampangan,study bible
 - `store-assets/icon-playstore-512.png` — **512×512 PNG** (Google Play / Samsung / Huawei App Icon)
 - `store-assets/feature-graphic-1024x500.png` — **1024×500 PNG** (Google Play / Galaxy Store Feature Graphic)
 - `store-assets/icon-appstore-1024.png` — **1024×1024 Opaque RGB PNG, zero alpha** (Apple App Store Icon)
-- `fastlane/metadata/android/en-US/` — Standard store text + changelogs auto-read by **F-Droid**, **IzzyOnDroid**, and **Google Play Fastlane**
+- `store-assets/screenshots/android-playstore/` — **5 Phone Screenshots (1080×1920 PNG)** for Google Play, Samsung Galaxy Store & Huawei AppGallery
+- `store-assets/screenshots/ios-appstore-6.7/` — **5 iPhone 6.7"/6.9" Screenshots (1290×2796 PNG)** for Apple App Store Connect
+- `store-assets/screenshots/ios-ipad-12.9/` — **3 iPad / Tablet Screenshots (2048×2732 PNG)** for Apple iPad & Google Play Tablet
+- `fastlane/metadata/android/en-US/` — Standard store text, changelogs, icon, banner & `phoneScreenshots/` auto-read by **F-Droid**, **IzzyOnDroid**, and **Google Play Fastlane**
 - `assets/` — `icon-only.png`, `icon-foreground.png`, `icon-background.png`, `splash.png`, `splash-dark.png` (used automatically by `@capacitor/assets` to generate every Android adaptive icon/mipmap and iOS `AppIcon.appiconset` + splash screen)
 
 ---

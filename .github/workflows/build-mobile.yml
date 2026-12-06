@@ -7,14 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Release version name (e.g. 1.0.4)'
+        description: 'Release version name (e.g. 1.0.5)'
         required: true
-        default: '1.0.4'
+        default: '1.0.5'
         type: string
       version_code:
         description: 'Integer build number (increment by +1 for each store upload)'
         required: true
-        default: '4'
+        default: '5'
         type: string
 
 jobs:
@@ -22,8 +22,8 @@ jobs:
     name: Google Play Store (.aab + .apk) — 100% Offline (All 38 Editions)
     runs-on: ubuntu-latest
     env:
-      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.4' }}
-      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '4' }}
+      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.5' }}
+      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '5' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -61,6 +61,7 @@ jobs:
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
             echo "Release signing keystore configured."
+            keytool -list -keystore android/app/release-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | head -n 5
           else
             echo "No release keystore secrets configured yet; building signed debug APK + unsigned release AAB."
           fi
@@ -106,8 +107,8 @@ jobs:
     name: Apple App Store (iOS Xcode Project / Auto-Upload) — 100% Offline (All 38 Editions)
     runs-on: macos-15
     env:
-      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.4' }}
-      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '4' }}
+      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.5' }}
+      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '5' }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4

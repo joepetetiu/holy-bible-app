@@ -1,0 +1,5 @@
+v1.0.5 (First Store-Signed Release):
+• Signed with permanent release signing key for Google Play, Samsung Galaxy Store, Huawei AppGallery & F-Droid / IzzyOnDroid
+• Included complete Play Store (1080x1920), iPhone 6.7" (1290x2796) & iPad/Tablet (2048x2732) screenshots
+• Refined mobile popover spacing cleanly above the bottom navigation bar
+• All 38 complete offline Bible editions across 33 languages (1,232,682 verses), Native Share Sheet & Offline Daily Verse Reminders

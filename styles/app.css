@@ -659,7 +659,11 @@ a {
   font-weight: 700;
   color: var(--accent-crimson);
   outline: none;
+  min-width: 0;
+  flex: 1 1 auto;
   max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .parallel-select:focus {
@@ -1912,6 +1916,13 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.parallel-col-head > span {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .parallel-col-sub {
@@ -2927,9 +2938,13 @@ html.is-native-app #btnHomeInstallMobile {
   .toast {
     bottom: calc(74px + env(safe-area-inset-bottom, 0px));
   }
-  /* Keep Books drawer footer cleanly above the mobile bottom bar */
+  /* Keep Books drawer footer & topbar popovers cleanly above the mobile bottom bar */
   .sidebar {
     bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  .lang-popover,
+  .popover-panel {
+    max-height: calc(100dvh - var(--topbar-height) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 76px);
   }
   /* Hide duplicate Books, Study Journal & Search in topbar on small phones since they live in the thumb bottom bar! */
   #btnToggleSidebar,

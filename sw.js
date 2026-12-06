@@ -1,5 +1,5 @@
 /* The Holy Bible — 100% Offline-First Service Worker */
-const SHELL_CACHE = 'holy-bible-shell-v11';
+const SHELL_CACHE = 'holy-bible-shell-v12';
 const DATA_CACHE = 'holy-bible-packs-v1';
 
 const SHELL_ASSETS = [

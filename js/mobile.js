@@ -487,7 +487,7 @@
             <img src="icons/icon-192.png" alt="The Holy Bible App Icon" class="mobile-app-preview-icon" />
             <div>
               <div class="mobile-app-preview-title">The Holy Bible · 100% Offline App</div>
-              <div class="mobile-app-preview-sub">Version 1.0.4 · 33 Languages · 38 Editions · 66 &amp; 73 Books</div>
+              <div class="mobile-app-preview-sub">Version 1.0.5 · 33 Languages · 38 Editions · 66 &amp; 73 Books</div>
             </div>
           </div>
 
