@@ -151,10 +151,55 @@
     }, { passive: true });
   }
 
-  // ---------- OFFLINE CACHE INSPECTION & PACK DOWNLOADS ----------
+  // ---------- OFFLINE CACHE INSPECTION & AUTOMATIC FULL-OFFLINE CACHING ----------
+  let autoCachingRunning = false;
+
+  function updateOfflineStatusPill() {
+    const pill = document.getElementById('offlineStatusPill');
+    const txt = document.getElementById('offlineStatusText');
+    if (!pill || !txt) return;
+
+    const total = (CB.TRANSLATION_ORDER || []).length || 35;
+    if (isCapacitorNative() || window.location.protocol === 'file:') {
+      pill.classList.remove('syncing');
+      pill.classList.add('ready');
+      txt.textContent = `100% Offline (${total} Built In)`;
+      return;
+    }
+
+    if (!('caches' in window)) {
+      pill.classList.remove('syncing');
+      pill.classList.add('ready');
+      txt.textContent = 'Offline Ready';
+      return;
+    }
+
+    const saved = cachedIds.size;
+    if (saved >= total) {
+      pill.classList.remove('syncing');
+      pill.classList.add('ready');
+      txt.textContent = `100% Offline Ready (${total}/${total})`;
+    } else if (autoCachingRunning || bulkDownloading) {
+      pill.classList.remove('ready');
+      pill.classList.add('syncing');
+      txt.textContent = `Saving Offline (${saved}/${total})…`;
+    } else if (!navigator.onLine) {
+      pill.classList.remove('syncing');
+      pill.classList.add('ready');
+      txt.textContent = `Offline Mode (${saved}/${total} saved)`;
+    } else {
+      pill.classList.remove('syncing');
+      pill.classList.add('ready');
+      txt.textContent = `Offline Cache (${saved}/${total})`;
+    }
+  }
+
   async function refreshCachedPacks() {
     cachedIds = new Set();
-    if (!('caches' in window)) return;
+    if (!('caches' in window)) {
+      updateOfflineStatusPill();
+      return;
+    }
     try {
       const cache = await caches.open(DATA_CACHE);
       const keys = await cache.keys();
@@ -163,15 +208,19 @@
         if (m) cachedIds.add(m[1]);
       }
     } catch {}
+    updateOfflineStatusPill();
   }
 
-  async function downloadLanguagePack(transId) {
+  async function downloadLanguagePack(transId, silent = false) {
     if (!('caches' in window)) {
-      appCallbacks.showToast?.('Offline pack caching requires opening over HTTP/HTTPS.');
-      return;
+      if (!silent) appCallbacks.showToast?.('Offline pack caching requires opening over HTTP/HTTPS.');
+      return false;
     }
+    if (cachedIds.has(transId)) return true;
     downloadingIds.add(transId);
-    renderMobileModal();
+    if (!silent && document.getElementById('mobileModal')?.classList.contains('open')) {
+      renderMobileModal();
+    }
     try {
       const url = `./data/bibles/${transId}.js`;
       const res = await fetch(url);
@@ -179,12 +228,75 @@
       const cache = await caches.open(DATA_CACHE);
       await cache.put(new Request(url), res);
       cachedIds.add(transId);
-      appCallbacks.showToast?.(`Saved ${CB.TRANSLATIONS[transId].langLabel} for offline reading!`);
+      updateOfflineStatusPill();
+      if (!silent) appCallbacks.showToast?.(`Saved ${CB.TRANSLATIONS[transId].langLabel} for offline reading!`);
+      return true;
     } catch {
-      appCallbacks.showToast?.(`Could not cache ${CB.TRANSLATIONS[transId].langLabel}.`);
+      if (!silent) appCallbacks.showToast?.(`Could not cache ${CB.TRANSLATIONS[transId].langLabel}.`);
+      return false;
     } finally {
       downloadingIds.delete(transId);
-      renderMobileModal();
+      updateOfflineStatusPill();
+      if (document.getElementById('mobileModal')?.classList.contains('open')) {
+        renderMobileModal();
+      }
+    }
+  }
+
+  async function autoCacheAllOfflinePacks() {
+    if (autoCachingRunning || bulkDownloading) return;
+    if (isCapacitorNative() || window.location.protocol === 'file:') {
+      updateOfflineStatusPill();
+      return;
+    }
+    if (!('caches' in window) || navigator.onLine === false) {
+      updateOfflineStatusPill();
+      return;
+    }
+
+    await refreshCachedPacks();
+    const allIds = CB.TRANSLATION_ORDER || [];
+    if (cachedIds.size >= allIds.length) {
+      updateOfflineStatusPill();
+      return;
+    }
+
+    // Prioritize active language + English & Philippine editions first, then cache all remaining editions
+    const active = CB.Storage?.getState?.()?.settings?.translation || 'webc';
+    const priority = [active, 'webc', 'kjv', 'dra', 'tgl', 'ceb', 'pam', 'ilo', 'hil'];
+    const ordered = [
+      ...priority.filter((id, i) => allIds.includes(id) && priority.indexOf(id) === i),
+      ...allIds.filter(id => !priority.includes(id))
+    ];
+    const missing = ordered.filter(id => !cachedIds.has(id));
+    if (!missing.length) {
+      updateOfflineStatusPill();
+      return;
+    }
+
+    autoCachingRunning = true;
+    updateOfflineStatusPill();
+
+    // Gentle 2-way concurrency so UI stays instant while caching all 35 Bibles automatically
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < missing.length) {
+        if (navigator.onLine === false || bulkCancelRequested) break;
+        const id = missing[cursor++];
+        if (!cachedIds.has(id)) {
+          await downloadLanguagePack(id, true);
+        }
+      }
+    };
+
+    try {
+      await Promise.all([worker(), worker()]);
+    } finally {
+      autoCachingRunning = false;
+      updateOfflineStatusPill();
+      if (cachedIds.size >= allIds.length && document.getElementById('mobileModal')?.classList.contains('open')) {
+        renderMobileModal();
+      }
     }
   }
 
@@ -199,13 +311,17 @@
         }
       }
       cachedIds.delete(transId);
+      updateOfflineStatusPill();
       appCallbacks.showToast?.(`Removed ${CB.TRANSLATIONS[transId].langLabel} from offline cache.`);
     } catch {}
     renderMobileModal();
   }
 
   async function fetchLanInfo() {
-    if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return null;
+    if (window.location.protocol === 'https:') {
+      return { hosted: 'cloudflare', cloudUrl: window.location.origin, lanUrls: [] };
+    }
+    if (window.location.protocol !== 'http:' || navigator.onLine === false) return null;
     try {
       const res = await fetch('/api/network-info');
       if (res.ok) return await res.json();
@@ -261,7 +377,7 @@
           <div class="mobile-card">
             <h3 class="mobile-card-title">About, Privacy &amp; Support</h3>
             <p class="mobile-card-desc" style="margin-bottom:10px;">
-              All included Scriptures are public-domain / open-license editions. No account, no ads, and no tracking. Bookmarks and study notes stay private on your device (with optional Cloud Sync in Study Journal).
+              All included Scriptures are public-domain / open-license editions. No account, no ads, no cloud required, and no tracking. Bookmarks, highlights, notes, and reading progress stay 100% private and offline on your device.
             </p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;">
               <a class="vab-btn" href="privacy.html" style="text-decoration:none;">Privacy Policy</a>
@@ -293,7 +409,7 @@
       const cloudSectionHtml = (lanInfo && lanInfo.hosted === 'cloudflare' && lanInfo.cloudUrl)
         ? `<div class="mobile-card">
             <h3 class="mobile-card-title">☁️ Hosted Live on Cloudflare Global Edge</h3>
-            <p class="mobile-card-desc">Open this HTTPS link on any Android or iPhone anywhere in the world—install to Home Screen for 100% offline reading and Cloudflare D1 Cloud Sync:</p>
+            <p class="mobile-card-desc">Open this link on any Android or iPhone—install to Home Screen and all 35 Bible editions automatically save to your device for 100% offline Airplane-Mode reading:</p>
             <div class="lan-url-list">
               <div class="lan-url-row">
                 <code class="lan-url-code">${escHtml(lanInfo.cloudUrl)}</code>
@@ -467,7 +583,19 @@
 
       const modal = document.getElementById('mobileModal');
       document.getElementById('btnOpenMobile')?.addEventListener('click', () => openMobileModal('install'));
+      document.getElementById('offlineStatusPill')?.addEventListener('click', () => openMobileModal('offline'));
       document.getElementById('btnCloseMobile')?.addEventListener('click', closeMobileModal);
+
+      // Keep offline status badge accurate & automatically cache all 35 Bibles for 100% offline use!
+      window.addEventListener('offline', () => {
+        updateOfflineStatusPill();
+        appCallbacks.showToast?.('You are offline — reading from local offline Bible library.');
+      });
+      window.addEventListener('online', () => {
+        updateOfflineStatusPill();
+        setTimeout(() => autoCacheAllOfflinePacks(), 1000);
+      });
+      setTimeout(() => autoCacheAllOfflinePacks(), 1500);
       modal?.addEventListener('click', e => {
         if (e.target === modal) closeMobileModal();
       });

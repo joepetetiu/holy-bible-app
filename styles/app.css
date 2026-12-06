@@ -3004,6 +3004,47 @@ a {
   opacity: 0.85;
 }
 
+/* ---------- OFFLINE STATUS PILL (SIDEBAR FOOTER) ---------- */
+.offline-status-pill {
+  margin-top: 10px;
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: all var(--transition);
+}
+
+.offline-status-pill:hover {
+  border-color: var(--accent-gold);
+  color: var(--ink-primary);
+}
+
+.offline-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #217346;
+  flex-shrink: 0;
+}
+
+.offline-status-pill.syncing .offline-dot {
+  background: var(--accent-gold);
+  animation: pulseDot 1.2s ease-in-out infinite;
+}
+
+@keyframes pulseDot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.8); }
+}
+
 /* ---------- PRINT STYLESHEET ---------- */
 @media print {
   .topbar, .sidebar, .mobile-bottom-nav, .chapter-strip, .verse-action-bar, .reader-footer, .audio-bar, .toast, .focus-exit-btn {

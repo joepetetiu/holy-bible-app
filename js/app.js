@@ -1428,62 +1428,6 @@
         `;
       }
       el.drawerBody.innerHTML = html;
-    } else if (state.drawerTab === 'cloud') {
-      const cs = CB.CloudSync ? CB.CloudSync.getStatus() : { available: false, connected: false };
-      const st = Storage.getState();
-      const bmCount = Object.keys(st.bookmarks || {}).length;
-      const hlCount = Object.keys(st.highlights || {}).length;
-      const noteCount = Object.keys(st.notes || {}).length;
-      const chCount = Object.keys(st.readChapters || {}).length;
-      const lastSyncLabel = cs.lastSyncedAt ? new Date(cs.lastSyncedAt).toLocaleString() : 'Not yet synced';
-
-      if (!cs.available) {
-        el.drawerBody.innerHTML = `
-          <div class="cloud-sync-card">
-            <div class="cloud-sync-title">☁️ Cloudflare D1 Cloud Sync</div>
-            <p class="cloud-sync-desc">Cloud Sync is available when opened over your live Cloudflare Workers URL. Local bookmarks, highlights, notes, and reading progress stay safely stored on this device.</p>
-          </div>
-        `;
-      } else if (cs.connected) {
-        el.drawerBody.innerHTML = `
-          <div class="cloud-sync-card">
-            <div class="cloud-status-row">
-              <span class="cloud-status-pill connected">● Connected to Cloudflare D1</span>
-              <span class="cloud-status-meta">${cs.syncing ? 'Syncing…' : `Last synced: ${escHtml(lastSyncLabel)}`}</span>
-            </div>
-            <p class="cloud-sync-desc">Your bookmarks (${bmCount}), highlights (${hlCount}), notes (${noteCount}), and chapters read (${chCount}) sync automatically to Cloudflare D1. Use this Sync Code on Android, iPhone, or another PC:</p>
-            <div class="cloud-code-box">
-              <code id="cloudSyncCodeDisplay">${escHtml(cs.syncCode)}</code>
-              <button class="vab-btn" id="btnCloudCopyCode">Copy Code</button>
-            </div>
-            ${cs.lastError ? `<div class="cloud-sync-error">${escHtml(cs.lastError)}</div>` : ''}
-            <div class="cloud-btn-row">
-              <button class="btn-primary" id="btnCloudPushNow" ${cs.syncing ? 'disabled' : ''}>Push to Cloud</button>
-              <button class="btn-secondary" id="btnCloudPullNow" ${cs.syncing ? 'disabled' : ''}>Pull &amp; Merge</button>
-            </div>
-            <button class="vab-btn cloud-disconnect-btn" id="btnCloudDisconnect">Disconnect Sync on This Device</button>
-          </div>
-        `;
-      } else {
-        el.drawerBody.innerHTML = `
-          <div class="cloud-sync-card">
-            <div class="cloud-sync-title">☁️ Cloudflare D1 Cloud Sync</div>
-            <p class="cloud-sync-desc">Migrate your study journal (<strong>${bmCount}</strong> bookmarks, <strong>${hlCount}</strong> highlights, <strong>${noteCount}</strong> notes, <strong>${chCount}</strong> chapters read) to <strong>Cloudflare D1</strong> to sync seamlessly across Desktop, Android, and iPhone.</p>
-            ${cs.lastError ? `<div class="cloud-sync-error">${escHtml(cs.lastError)}</div>` : ''}
-            <button class="btn-primary" id="btnCloudCreateSync" style="width:100%;justify-content:center;" ${cs.syncing ? 'disabled' : ''}>
-              ${cs.syncing ? 'Migrating to Cloudflare…' : 'Enable Cloud Sync & Migrate Now'}
-            </button>
-          </div>
-          <div class="cloud-sync-card" style="margin-top:12px;">
-            <div class="cloud-sync-title">Already Have a Sync Code?</div>
-            <p class="cloud-sync-desc">Enter your Sync Code from another device to pull and merge your bookmarks, highlights, notes, and reading progress:</p>
-            <div class="cloud-input-row">
-              <input id="cloudCodeInput" class="cloud-code-input" type="text" placeholder="BIBLE-XXXX-XXXX-XXXX" autocomplete="off" />
-              <button class="btn-secondary" id="btnCloudConnectCode" ${cs.syncing ? 'disabled' : ''}>Connect</button>
-            </div>
-          </div>
-        `;
-      }
     }
   }
 
@@ -1851,90 +1795,8 @@
       updateStudyBadge();
       renderStudyDrawer();
       if (state.view === 'reader' && state.book === b && state.chapter === Number(c)) rerenderScriptureBodyOnly();
-      return;
-    }
-
-    // Cloud Sync (Cloudflare D1) buttons
-    if (e.target.closest('#btnCloudCreateSync')) {
-      CB.CloudSync?.createAndMigrate().then(res => {
-        showToast(`Cloud Sync enabled! Code: ${res.syncCode}`);
-        renderStudyDrawer();
-      }).catch(err => {
-        showToast(err.message || 'Could not enable Cloud Sync.');
-        renderStudyDrawer();
-      });
-      return;
-    }
-    if (e.target.closest('#btnCloudCopyCode')) {
-      const code = CB.CloudSync?.getStatus()?.syncCode;
-      if (code) {
-        navigator.clipboard?.writeText(code).then(
-          () => showToast('Sync Code copied!'),
-          () => showToast(`Sync Code: ${code}`)
-        );
-      }
-      return;
-    }
-    if (e.target.closest('#btnCloudPushNow')) {
-      CB.CloudSync?.pushNow().then(() => {
-        showToast('Study journal pushed to Cloudflare D1!');
-        renderStudyDrawer();
-      }).catch(err => {
-        showToast(err.message || 'Cloud push failed.');
-        renderStudyDrawer();
-      });
-      return;
-    }
-    if (e.target.closest('#btnCloudPullNow')) {
-      CB.CloudSync?.pullByCode().then(() => {
-        applySettingsToDOM();
-        updateStudyBadge();
-        renderSidebar();
-        if (state.view === 'home') renderHome();
-        else renderReader();
-        renderStudyDrawer();
-        showToast('Synced & merged from Cloudflare D1!');
-      }).catch(err => {
-        showToast(err.message || 'Cloud pull failed.');
-        renderStudyDrawer();
-      });
-      return;
-    }
-    if (e.target.closest('#btnCloudConnectCode')) {
-      const inp = document.getElementById('cloudCodeInput');
-      const code = inp ? inp.value.trim().toUpperCase() : '';
-      if (!code) {
-        showToast('Enter a Sync Code first.');
-        return;
-      }
-      CB.CloudSync?.pullByCode(code, false).then(() => {
-        applySettingsToDOM();
-        updateStudyBadge();
-        renderSidebar();
-        if (state.view === 'home') renderHome();
-        else renderReader();
-        renderStudyDrawer();
-        showToast(`Connected & synced profile ${code}!`);
-      }).catch(err => {
-        showToast(err.message || 'Could not find that Sync Code.');
-        renderStudyDrawer();
-      });
-      return;
-    }
-    if (e.target.closest('#btnCloudDisconnect')) {
-      CB.CloudSync?.disconnect();
-      renderStudyDrawer();
-      showToast('Cloud Sync disconnected on this device.');
     }
   });
-
-  if (CB.CloudSync && CB.CloudSync.onStatusChange) {
-    CB.CloudSync.onStatusChange(() => {
-      if (el.studyDrawer.classList.contains('open') && state.drawerTab === 'cloud') {
-        renderStudyDrawer();
-      }
-    });
-  }
 
   // Export / Import Backup
   el.btnExportBackup.addEventListener('click', () => {

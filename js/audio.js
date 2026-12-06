@@ -29,6 +29,7 @@
   function hasServerTts() {
     return typeof window !== 'undefined' &&
       !window.Capacitor?.isNativePlatform?.() &&
+      navigator.onLine !== false &&
       (window.location.protocol === 'http:' || window.location.protocol === 'https:');
   }
 
