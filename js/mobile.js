@@ -81,18 +81,25 @@
     }
     meta.setAttribute('content', hex);
 
-    // Sync native Capacitor StatusBar if running inside Android / iOS native app
+    // Sync native Android (API 24–35+ edge-to-edge) & iOS StatusBar / NavigationBar theme
     try {
-      const sb = window.Capacitor?.Plugins?.StatusBar;
-      if (sb) {
-        sb.setBackgroundColor?.({ color: hex });
-        sb.setStyle?.({ style: theme === 'vespers' ? 'DARK' : 'LIGHT' });
+      const isLightSurface = theme !== 'vespers';
+      if (window.HolyBibleNative?.setSystemBars) {
+        window.HolyBibleNative.setSystemBars(hex, isLightSurface);
+      } else {
+        const sb = window.Capacitor?.Plugins?.StatusBar;
+        if (sb) {
+          sb.setOverlaysWebView?.({ overlay: false });
+          sb.setBackgroundColor?.({ color: hex });
+          sb.setStyle?.({ style: isLightSurface ? 'LIGHT' : 'DARK' });
+        }
       }
     } catch {}
   }
 
   function initCapacitorNativeHooks() {
     if (!isCapacitorNative()) return;
+    document.documentElement.classList.add('is-native-app');
     try {
       window.Capacitor?.Plugins?.SplashScreen?.hide?.();
       window.Capacitor?.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
@@ -363,7 +370,7 @@
             <img src="icons/icon-192.png" alt="The Holy Bible App Icon" class="mobile-app-preview-icon" />
             <div>
               <div class="mobile-app-preview-title">The Holy Bible · 100% Offline App</div>
-              <div class="mobile-app-preview-sub">Version 1.0.2 · 33 Languages · 38 Editions · 66 &amp; 73 Books</div>
+              <div class="mobile-app-preview-sub">Version 1.0.3 · 33 Languages · 38 Editions · 66 &amp; 73 Books</div>
             </div>
           </div>
 
@@ -584,6 +591,10 @@
 
       const modal = document.getElementById('mobileModal');
       document.getElementById('btnOpenMobile')?.addEventListener('click', () => openMobileModal('install'));
+      document.getElementById('btnOpenAboutFromPop')?.addEventListener('click', () => {
+        document.getElementById('typographyPopover')?.classList.remove('open');
+        openMobileModal('install');
+      });
       document.getElementById('offlineStatusPill')?.addEventListener('click', () => openMobileModal('offline'));
       document.getElementById('btnCloseMobile')?.addEventListener('click', closeMobileModal);
 

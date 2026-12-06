@@ -92,6 +92,112 @@ function configureAndroid() {
     fs.writeFileSync(manifestPath, manifest, 'utf8');
     console.log('✓ Verified android/app/src/main/AndroidManifest.xml (usesCleartextTraffic=false)');
   }
+
+  // 4. Patch MainActivity.java for Android 10–15+ edge-to-edge safe system bar insets & dynamic theme bar coloring
+  const mainActivityPath = path.join(
+    androidDir, 'app', 'src', 'main', 'java', 'org', 'holybible', 'multilang', 'MainActivity.java'
+  );
+  if (fs.existsSync(path.dirname(mainActivityPath))) {
+    const mainActivityJava = `package org.holybible.multilang;
+
+import android.annotation.SuppressLint;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import com.getcapacitor.BridgeActivity;
+
+public class MainActivity extends BridgeActivity {
+    @SuppressLint("AddJavascriptInterface")
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+        applySystemBarAppearance("#FBF8F1", true);
+
+        if (this.bridge != null && this.bridge.getWebView() != null) {
+            WebView webView = this.bridge.getWebView();
+            webView.addJavascriptInterface(new SystemBarBridge(), "HolyBibleNative");
+
+            // Keep WebView cleanly inset below the status bar / display cutout and above the navigation bar & keyboard
+            ViewCompat.setOnApplyWindowInsetsListener(webView, (v, windowInsets) -> {
+                Insets bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars()
+                        | WindowInsetsCompat.Type.displayCutout()
+                        | WindowInsetsCompat.Type.ime()
+                );
+                ViewGroup.LayoutParams lp = v.getLayoutParams();
+                if (lp instanceof ViewGroup.MarginLayoutParams) {
+                    ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+                    if (mlp.leftMargin != bars.left || mlp.topMargin != bars.top
+                        || mlp.rightMargin != bars.right || mlp.bottomMargin != bars.bottom) {
+                        mlp.setMargins(bars.left, bars.top, bars.right, bars.bottom);
+                        v.setLayoutParams(mlp);
+                    }
+                }
+                return WindowInsetsCompat.CONSUMED;
+            });
+            ViewCompat.requestApplyInsets(webView);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applySystemBarAppearance(String colorHex, boolean lightBars) {
+        runOnUiThread(() -> {
+            try {
+                int color = Color.parseColor(colorHex);
+                Window window = getWindow();
+                View decor = window.getDecorView();
+                decor.setBackgroundColor(color);
+
+                View content = findViewById(android.R.id.content);
+                if (content != null) {
+                    content.setBackgroundColor(color);
+                }
+                if (this.bridge != null && this.bridge.getWebView() != null) {
+                    View parent = (View) this.bridge.getWebView().getParent();
+                    if (parent != null) {
+                        parent.setBackgroundColor(color);
+                    }
+                }
+
+                window.setStatusBarColor(color);
+                window.setNavigationBarColor(color);
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    window.setNavigationBarContrastEnforced(false);
+                }
+
+                WindowInsetsControllerCompat controller = WindowCompat.getInsetsController(window, decor);
+                if (controller != null) {
+                    controller.setAppearanceLightStatusBars(lightBars);
+                    controller.setAppearanceLightNavigationBars(lightBars);
+                }
+            } catch (Exception ignored) {
+            }
+        });
+    }
+
+    private class SystemBarBridge {
+        @JavascriptInterface
+        public void setSystemBars(String colorHex, boolean lightBars) {
+            applySystemBarAppearance(colorHex, lightBars);
+        }
+    }
+}
+`;
+    fs.writeFileSync(mainActivityPath, mainActivityJava, 'utf8');
+    console.log('✓ Patched MainActivity.java with Android 10–15+ edge-to-edge WindowInsets & dynamic system bar theme bridge');
+  }
 }
 
 function configureIos() {

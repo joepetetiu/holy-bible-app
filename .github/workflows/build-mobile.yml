@@ -7,23 +7,23 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Release version name (e.g. 1.0.0)'
+        description: 'Release version name (e.g. 1.0.3)'
         required: true
-        default: '1.0.0'
+        default: '1.0.3'
         type: string
       version_code:
         description: 'Integer build number (increment by +1 for each store upload)'
         required: true
-        default: '1'
+        default: '3'
         type: string
 
 jobs:
   build-google-play-android:
-    name: Google Play Store (.aab + .apk) — 100% Offline (All 35 Editions)
+    name: Google Play Store (.aab + .apk) — 100% Offline (All 38 Editions)
     runs-on: ubuntu-latest
     env:
-      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
-      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '1' }}
+      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.3' }}
+      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '3' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -36,7 +36,7 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Install Capacitor & Embed All 35 Offline Bible Editions
+      - name: Install Capacitor & Embed All 38 Offline Bible Editions
         run: |
           npm install
           npm run prepare:www
@@ -97,17 +97,17 @@ jobs:
           fi
           cp "$APK_SRC" "The-Holy-Bible-Offline-33-Languages.apk"
           gh release create "$TAG" "The-Holy-Bible-Offline-33-Languages.apk" \
-            --title "The Holy Bible ${TAG} — 100% Offline Android App (33 Languages / 35 Editions)" \
-            --notes "Complete 100% offline Android app with all 35 Bible editions (33 languages, 1,139,519 verses) built inside. Supports both 66-book and 73-book canons. No internet required after install." \
+            --title "The Holy Bible ${TAG} — 100% Offline Android App (33 Languages / 38 Editions)" \
+            --notes "Complete 100% offline Android app with all 38 Bible editions (33 languages, 1,232,682 verses, including WEB, BSB, UST, BBE, KJV, DRB, Tagalog, Cebuano, Kapampangan, Ilocano & Hiligaynon) built inside. Supports both 66-book and 73-book canons. No internet required after install." \
             --latest || \
           gh release upload "$TAG" "The-Holy-Bible-Offline-33-Languages.apk" --clobber
 
   build-apple-appstore-ios:
-    name: Apple App Store (iOS Xcode Project / Archive) — 100% Offline (All 35 Editions)
+    name: Apple App Store (iOS Xcode Project / Archive) — 100% Offline (All 38 Editions)
     runs-on: macos-15
     env:
-      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.0' }}
-      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '1' }}
+      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.3' }}
+      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '3' }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
@@ -116,7 +116,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install Capacitor, Generate App Store Icons & Embed All 35 Offline Bible Editions
+      - name: Install Capacitor, Generate App Store Icons & Embed All 38 Offline Bible Editions
         run: |
           npm install
           npm run prepare:www

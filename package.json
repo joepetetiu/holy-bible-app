@@ -1,7 +1,7 @@
 {
   "name": "the-holy-bible-mobile",
-  "version": "1.0.0",
-  "description": "Complete Multi-Language Holy Bible (33 Languages / 35 Editions · 66 & 73-Book Canons) for Android, iPhone (iOS), and Web",
+  "version": "1.0.3",
+  "description": "Complete Multi-Language Holy Bible (33 Languages / 38 Editions · 66 & 73-Book Canons) for Android, iPhone (iOS), and Web",
   "private": true,
   "type": "module",
   "scripts": {

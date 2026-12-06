@@ -1,5 +1,5 @@
 /* ==========================================================================
-   THE CATHOLIC BIBLE — Sanctuary Illuminated Editorial Stylesheet
+   THE HOLY BIBLE — Sanctuary Illuminated Editorial Stylesheet
    ========================================================================== */
 
 :root {
@@ -178,13 +178,15 @@ a {
   display: flex;
   flex-direction: column;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
 }
 
 /* ---------- TOP SANCTUARY BAR ---------- */
 .topbar {
-  min-height: var(--topbar-height);
+  min-height: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
   padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: 0;
   padding-left: max(16px, env(safe-area-inset-left, 0px));
   padding-right: max(16px, env(safe-area-inset-right, 0px));
   flex-shrink: 0;
@@ -424,11 +426,11 @@ a {
 /* Language & Translation Picker Popover */
 .lang-popover {
   position: fixed;
-  top: calc(var(--topbar-height) + 8px);
-  right: 16px;
+  top: calc(var(--topbar-height) + env(safe-area-inset-top, 0px) + 8px);
+  right: max(12px, env(safe-area-inset-right, 0px));
   width: 680px;
   max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 84px);
+  max-height: calc(100dvh - var(--topbar-height) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px);
   overflow-y: auto;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
@@ -984,8 +986,8 @@ a {
 .focus-exit-btn {
   display: none;
   position: fixed;
-  top: 14px;
-  right: 18px;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: max(18px, env(safe-area-inset-right, 0px));
   z-index: 60;
   padding: 8px 14px;
   border-radius: 99px;
@@ -2079,7 +2081,7 @@ a {
   display: none;
   align-items: flex-start;
   justify-content: center;
-  padding: 48px 16px 24px;
+  padding: calc(40px + env(safe-area-inset-top, 0px)) 16px calc(24px + env(safe-area-inset-bottom, 0px));
 }
 
 .backdrop.open {
@@ -2089,7 +2091,7 @@ a {
 .modal-card {
   width: 100%;
   max-width: 720px;
-  max-height: calc(100vh - 80px);
+  max-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -2222,10 +2224,12 @@ a {
 /* Typography & Theme Popover */
 .popover-panel {
   position: fixed;
-  top: calc(var(--topbar-height) + 8px);
-  right: 16px;
+  top: calc(var(--topbar-height) + env(safe-area-inset-top, 0px) + 8px);
+  right: max(12px, env(safe-area-inset-right, 0px));
   width: 320px;
-  max-width: calc(100vw - 32px);
+  max-width: calc(100vw - 24px);
+  max-height: calc(100dvh - var(--topbar-height) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 24px);
+  overflow-y: auto;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
@@ -2325,6 +2329,8 @@ a {
   bottom: 0;
   width: 390px;
   max-width: 94vw;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
   background: var(--bg-elevated);
   border-left: 1px solid var(--border-strong);
   box-shadow: var(--shadow-lg);
@@ -2592,7 +2598,7 @@ a {
 @media (max-width: 960px) {
   .sidebar {
     position: fixed;
-    top: var(--topbar-height);
+    top: calc(var(--topbar-height) + env(safe-area-inset-top, 0px));
     bottom: 0;
     left: 0;
     box-shadow: var(--shadow-lg);
@@ -2608,40 +2614,49 @@ a {
 }
 
 @media (max-width: 680px) {
+  :root {
+    --topbar-height: 54px;
+  }
   .topbar {
-    padding: 0 8px;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: 0;
+    padding-left: max(10px, env(safe-area-inset-left, 0px));
+    padding-right: max(10px, env(safe-area-inset-right, 0px));
+    gap: 6px;
+  }
+  .topbar-left {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .topbar-right {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
     gap: 4px;
   }
-  .topbar-left, .topbar-right {
-    gap: 3px;
-  }
   .brand-btn {
-    padding: 4px;
+    padding: 3px;
   }
   .brand-title {
     display: none;
   }
   .topbar-center {
-    flex: 0 0 auto;
-    min-width: 0;
-  }
-  .search-trigger {
-    width: 36px;
-    height: 36px;
-    padding: 0;
-    justify-content: center;
-  }
-  .search-trigger-text,
-  .kbd-hint {
     display: none;
   }
   .lang-pill-btn {
     height: 34px;
-    padding: 0 9px;
-    font-size: 11.5px;
-    max-width: 138px;
+    padding: 0 10px;
+    font-size: 12px;
+    min-width: 0;
+    flex: 0 1 auto;
+    max-width: 158px;
+    overflow: hidden;
+  }
+  .lang-pill-btn .caret {
+    flex-shrink: 0;
   }
   #langPillLabel {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -2649,6 +2664,10 @@ a {
   .icon-btn {
     width: 34px;
     height: 34px;
+    flex-shrink: 0;
+  }
+  .backdrop {
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 10px calc(16px + env(safe-area-inset-bottom, 0px));
   }
   .parallel-header-grid,
   .parallel-row {
@@ -2661,6 +2680,11 @@ a {
   .reader-outer {
     padding: 14px 10px 72px;
   }
+}
+
+/* Native Android / iOS installed app: hide redundant Install Phone icon in topbar (About & Offline info lives in Aa settings & Books drawer footer) */
+html.is-native-app #btnOpenMobile {
+  display: none !important;
 }
 
 /* ---------- MOBILE BOTTOM NAVIGATION BAR & INSTALL MODAL ---------- */
@@ -2885,7 +2909,13 @@ a {
   .toast {
     bottom: calc(74px + env(safe-area-inset-bottom, 0px));
   }
-  /* Hide duplicate Study Journal & Search in topbar on small phones since they live in the thumb bottom bar! */
+  /* Keep Books drawer footer cleanly above the mobile bottom bar */
+  .sidebar {
+    bottom: calc(56px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Hide duplicate Books, Study Journal & Search in topbar on small phones since they live in the thumb bottom bar! */
+  #btnToggleSidebar,
+  .topbar-center,
   #btnOpenStudy,
   #btnOpenSearch {
     display: none;
