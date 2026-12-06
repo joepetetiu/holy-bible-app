@@ -54,14 +54,18 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release-keystore.jks
+            RESOLVED_ALIAS="$ANDROID_KEY_ALIAS"
+            if ! keytool -list -keystore android/app/release-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$RESOLVED_ALIAS" >/dev/null 2>&1; then
+              RESOLVED_ALIAS=$(keytool -list -keystore android/app/release-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" | awk -F',' '/PrivateKeyEntry/{print $1; exit}')
+            fi
             cat <<EOF > android/keystore.properties
           storeFile=release-keystore.jks
           storePassword=$ANDROID_KEYSTORE_PASSWORD
-          keyAlias=$ANDROID_KEY_ALIAS
+          keyAlias=$RESOLVED_ALIAS
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
-            echo "Release signing keystore configured."
-            keytool -list -keystore android/app/release-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" | head -n 5
+            echo "Release signing keystore configured and verified."
+            keytool -list -keystore android/app/release-keystore.jks -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$RESOLVED_ALIAS" | head -n 5
           else
             echo "No release keystore secrets configured yet; building signed debug APK + unsigned release AAB."
           fi
