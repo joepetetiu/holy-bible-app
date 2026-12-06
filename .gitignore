@@ -1,9 +1,9 @@
-node_modules/
-www/
-android/
-ios/
-.cloudflare/output/
-.wrangler/
+/node_modules/
+/www/
+/android/
+/ios/
+/.cloudflare/output/
+/.wrangler/
 .dev.vars
 *.jks
 *.keystore

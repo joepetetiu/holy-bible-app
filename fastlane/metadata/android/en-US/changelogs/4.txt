@@ -1,0 +1,6 @@
+v1.0.4:
+• Added Native Share Sheet for sharing verses & Daily Scripture directly to messaging apps
+• Added opt-in 100% Offline Daily Verse Morning Reminder notifications
+• Added 3 modern / easy-read English Bible editions (BSB 2023, UST Simplified, and BBE) — now 38 complete offline Bibles across 33 languages (1,232,682 verses)
+• Fixed Android 15 edge-to-edge status bar spacing and mobile top bar layout
+• Added MIT open-source license & F-Droid / Fastlane store metadata
