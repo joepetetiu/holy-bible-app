@@ -82,15 +82,21 @@ function configureAndroid() {
     console.log(`✓ Configured android/app/build.gradle (v${VERSION_NAME} / code ${VERSION_CODE} + release signing support)`);
   }
 
-  // 3. Patch AndroidManifest.xml (strict HTTPS + allowBackup)
+  // 3. Patch AndroidManifest.xml (strict HTTPS + Android 13+ local notification permission)
   const manifestPath = path.join(androidDir, 'app', 'src', 'main', 'AndroidManifest.xml');
   if (fs.existsSync(manifestPath)) {
     let manifest = fs.readFileSync(manifestPath, 'utf8');
     if (!manifest.includes('android:usesCleartextTraffic')) {
       manifest = manifest.replace('<application', '<application\n        android:usesCleartextTraffic="false"');
     }
+    if (!manifest.includes('android.permission.POST_NOTIFICATIONS')) {
+      manifest = manifest.replace(
+        '</manifest>',
+        '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n</manifest>'
+      );
+    }
     fs.writeFileSync(manifestPath, manifest, 'utf8');
-    console.log('✓ Verified android/app/src/main/AndroidManifest.xml (usesCleartextTraffic=false)');
+    console.log('✓ Verified android/app/src/main/AndroidManifest.xml (usesCleartextTraffic=false, POST_NOTIFICATIONS)');
   }
 
   // 4. Patch MainActivity.java for Android 10–15+ edge-to-edge safe system bar insets & dynamic theme bar coloring

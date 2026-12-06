@@ -264,7 +264,7 @@
       brandSub: '33 Languages · Complete Scriptures',
       heroKicker: '✠ The Sacred Scriptures · 33 Languages · 38 Editions ✠',
       heroTitle: 'The Holy Bible',
-      heroSubtitle: 'Read, search, listen, and compare the Holy Scriptures side-by-side across 33 world & Philippine languages (66-book standard canon & 73-book full canon)—100% offline for Web, Android & iPhone.',
+      heroSubtitle: 'Read, search, listen, and compare the Holy Scriptures side-by-side across 33 world & Philippine languages (66-book standard canon & 73-book full canon)—100% offline, anytime, anywhere.',
       continueReading: 'Continue Reading',
       beginGenesis: 'Begin at Genesis 1',
       randomChapter: 'Open Random Chapter',

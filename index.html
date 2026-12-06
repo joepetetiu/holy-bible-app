@@ -152,15 +152,15 @@
   </div>
 
   <!-- MOBILE APP INSTALL & OFFLINE PACKS MODAL -->
-  <div id="mobileModal" class="backdrop" role="dialog" aria-modal="true" aria-label="Install on Android and iPhone">
+  <div id="mobileModal" class="backdrop" role="dialog" aria-modal="true" aria-label="Offline Library and App Information">
     <div class="modal-card">
       <div class="search-modal-head">
         <div class="search-input-row" style="justify-content:space-between;">
-          <h2 class="drawer-title" style="margin:0;">Android & iPhone Mobile App</h2>
+          <h2 id="mobileModalTitle" class="drawer-title" style="margin:0;">Mobile App &amp; Offline Library</h2>
           <button id="btnCloseMobile" class="icon-btn" title="Close (Esc)" aria-label="Close Mobile App Dialog">✕</button>
         </div>
         <div class="search-scopes" id="mobileModalTabs">
-          <button class="scope-chip active" data-mobile-tab="install">Install on Android & iPhone</button>
+          <button id="mobileTabInstall" class="scope-chip active" data-mobile-tab="install">Install App</button>
           <button class="scope-chip" data-mobile-tab="offline">Offline Language Packs (38)</button>
         </div>
       </div>
@@ -211,6 +211,14 @@
     <div class="pop-section">
       <div class="pop-label"><span>Column Width</span><span id="lblReadWidth">740px</span></div>
       <input id="sliderReadWidth" class="range-slider" type="range" min="580" max="960" step="20" value="740" />
+    </div>
+
+    <div class="pop-section" style="padding-top:8px;border-top:1px solid var(--border-subtle);">
+      <div class="pop-label"><span>Offline Daily Verse Reminder</span><span id="lblReminderState">Off</span></div>
+      <div class="reminder-row">
+        <button id="btnToggleDailyReminder" class="mode-btn" style="flex:1;">Enable Reminder</button>
+        <input id="inputDailyReminderTime" class="reminder-time-input" type="time" value="07:00" aria-label="Daily verse reminder time" />
+      </div>
     </div>
 
     <div class="pop-section" style="display:flex;gap:8px;padding-top:4px;border-top:1px solid var(--border-subtle);">

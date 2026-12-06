@@ -100,6 +100,10 @@
   function initCapacitorNativeHooks() {
     if (!isCapacitorNative()) return;
     document.documentElement.classList.add('is-native-app');
+    const modalTitle = document.getElementById('mobileModalTitle');
+    const tabInstall = document.getElementById('mobileTabInstall');
+    if (modalTitle) modalTitle.textContent = 'The Holy Bible · Offline Library';
+    if (tabInstall) tabInstall.textContent = 'About & Privacy';
     try {
       window.Capacitor?.Plugins?.SplashScreen?.hide?.();
       window.Capacitor?.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
@@ -112,7 +116,120 @@
           window.Capacitor?.Plugins?.App?.exitApp?.();
         }
       });
+      window.Capacitor?.Plugins?.LocalNotifications?.addListener?.('localNotificationActionPerformed', event => {
+        const extra = event?.notification?.extra;
+        if (extra && extra.book && appCallbacks.openPassage) {
+          appCallbacks.openPassage(extra.book, Number(extra.ch) || 1, extra.v ? Number(extra.v) : null);
+        }
+      });
     } catch {}
+  }
+
+  async function shareVerse({ title, text }) {
+    const shareTitle = title || 'The Holy Bible';
+    const shareText = String(text || '').trim();
+    if (!shareText) return false;
+    triggerHaptic();
+    try {
+      const capShare = window.Capacitor?.Plugins?.Share;
+      if (capShare?.share) {
+        await capShare.share({
+          title: shareTitle,
+          text: shareText,
+          dialogTitle: 'Share Scripture'
+        });
+        return true;
+      }
+      if (navigator.share) {
+        await navigator.share({ title: shareTitle, text: shareText });
+        return true;
+      }
+    } catch (err) {
+      if (err && /cancel/i.test(String(err.message || err.name || ''))) return false;
+    }
+    appCallbacks.copyText?.(shareText);
+    return true;
+  }
+
+  const REMINDER_ID_BASE = 7000;
+  const REMINDER_DAYS_AHEAD = 14;
+
+  async function syncDailyNotifications(enabled, timeStr = '07:00', interactive = false) {
+    const plugin = window.Capacitor?.Plugins?.LocalNotifications;
+    if (!plugin) {
+      if (interactive) {
+        appCallbacks.showToast?.(
+          enabled
+            ? `Daily Verse Reminder preference saved (${timeStr}) — offline OS alerts activate automatically in the installed mobile app.`
+            : 'Daily Verse Reminder turned off.'
+        );
+      }
+      return Boolean(enabled);
+    }
+
+    try {
+      const existingIds = Array.from({ length: REMINDER_DAYS_AHEAD }, (_, i) => ({ id: REMINDER_ID_BASE + i + 1 }));
+      await plugin.cancel?.({ notifications: existingIds }).catch(() => {});
+
+      if (!enabled) {
+        if (interactive) appCallbacks.showToast?.('Daily Verse Reminder turned off.');
+        return false;
+      }
+
+      const perm = await plugin.requestPermissions?.();
+      if (perm && perm.display && perm.display !== 'granted') {
+        if (interactive) appCallbacks.showToast?.('Please allow Notifications in your phone Settings to enable Daily Verse reminders.');
+        return false;
+      }
+
+      const [hhRaw, mmRaw] = String(timeStr || '07:00').split(':');
+      const hh = Math.max(0, Math.min(23, Number(hhRaw) || 7));
+      const mm = Math.max(0, Math.min(59, Number(mmRaw) || 0));
+
+      const s = CB.Storage?.getState?.()?.settings || {};
+      const transId = s.translation || 'webc';
+      const tr = CB.TRANSLATIONS?.[transId] || CB.TRANSLATIONS?.webc;
+      const list = CB.DAILY_VERSES || [];
+      if (!list.length) return false;
+
+      const now = new Date();
+      const notifications = [];
+      for (let d = 0; d < REMINDER_DAYS_AHEAD; d++) {
+        const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + d, hh, mm, 0, 0);
+        if (at.getTime() <= Date.now() + 15000) {
+          at.setDate(at.getDate() + REMINDER_DAYS_AHEAD);
+        }
+        const dayOfYear = Math.floor((at - new Date(at.getFullYear(), 0, 0)) / 86400000);
+        const dv = list[dayOfYear % list.length];
+        const useVulgate = tr?.psalmSystem === 'vulgate';
+        const ch = (useVulgate && dv.draCh) ? dv.draCh : dv.ch;
+        const v = (useVulgate && dv.draV) ? dv.draV : dv.v;
+        const bookName = CB.getBookDisplayName ? CB.getBookDisplayName(dv.book, transId) : dv.book;
+        const refLabel = `${bookName} ${ch}:${v}`;
+        let verseBody = dv.note || 'Open The Holy Bible to meditate on today’s Scripture.';
+        try {
+          const loadedText = CB.Loader?.isLoaded?.(transId)
+            ? CB.Loader.getVerseText?.(transId, dv.book, ch, v)
+            : null;
+          if (loadedText) verseBody = `“${loadedText}”`;
+        } catch {}
+
+        notifications.push({
+          id: REMINDER_ID_BASE + d + 1,
+          title: `Daily Scripture · ${refLabel}`,
+          body: verseBody,
+          schedule: { at, allowWhileIdle: true },
+          extra: { book: dv.book, ch, v }
+        });
+      }
+
+      await plugin.schedule({ notifications });
+      if (interactive) appCallbacks.showToast?.(`Offline Daily Verse Reminder set for ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}!`);
+      return true;
+    } catch {
+      if (interactive) appCallbacks.showToast?.('Could not schedule notification on this device.');
+      return false;
+    }
   }
 
   function triggerHaptic() {
@@ -370,7 +487,7 @@
             <img src="icons/icon-192.png" alt="The Holy Bible App Icon" class="mobile-app-preview-icon" />
             <div>
               <div class="mobile-app-preview-title">The Holy Bible · 100% Offline App</div>
-              <div class="mobile-app-preview-sub">Version 1.0.3 · 33 Languages · 38 Editions · 66 &amp; 73 Books</div>
+              <div class="mobile-app-preview-sub">Version 1.0.4 · 33 Languages · 38 Editions · 66 &amp; 73 Books</div>
             </div>
           </div>
 
@@ -692,6 +809,8 @@
     closeModal: closeMobileModal,
     syncThemeColor,
     updateBottomNav,
+    shareVerse,
+    syncDailyNotifications,
     isModalOpen() {
       return Boolean(document.getElementById('mobileModal')?.classList.contains('open'));
     }

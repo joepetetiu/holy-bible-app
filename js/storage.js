@@ -14,7 +14,9 @@
       fontSize: 19,
       lineHeight: 1.82,
       readingWidth: 740,
-      showBookIntro: true
+      showBookIntro: true,
+      dailyReminder: false,
+      dailyReminderTime: '07:00'
     },
     lastLocation: {
       view: 'home', // 'home' | 'reader'

@@ -1,0 +1,44 @@
+# Ready-to-submit F-Droid / IzzyOnDroid recipe for org.holybible.multilang
+# Submit to F-Droid: https://gitlab.com/fdroid/fdroiddata (Merge Request)
+# Or submit to IzzyOnDroid (faster — uses GitHub Releases signed APK directly!):
+#   https://gitlab.com/IzzyOnDroid/repo/-/issues/new
+
+Categories:
+  - Reading
+License: MIT
+AuthorName: The Holy Bible Open-Source App Contributors
+AuthorEmail: jptiusiargao@gmail.com
+WebSite: https://the-holy-bible.jptiusiargao.workers.dev
+SourceCode: https://github.com/joepetetiu/holy-bible-app
+IssueTracker: https://github.com/joepetetiu/holy-bible-app/issues
+Changelog: https://github.com/joepetetiu/holy-bible-app/releases
+
+AutoName: The Holy Bible
+
+RepoType: git
+Repo: https://github.com/joepetetiu/holy-bible-app.git
+
+Builds:
+  - versionName: 1.0.4
+    versionCode: 4
+    commit: v1.0.4
+    subdir: android/app
+    sudo:
+      - curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+      - apt-get install -y nodejs
+    prebuild:
+      - pushd ../..
+      - npm ci || npm install
+      - npm run prepare:www
+      - npx cap add android
+      - npx capacitor-assets generate --android
+      - APP_VERSION_NAME=$$VERNAME$$ APP_VERSION_CODE=$$VERCODE$$ node scripts/configure-native-stores.mjs --platform=android
+      - npx cap sync android
+      - popd
+    gradle:
+      - yes
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+CurrentVersion: 1.0.4
+CurrentVersionCode: 4

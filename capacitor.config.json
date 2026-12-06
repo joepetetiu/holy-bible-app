@@ -20,6 +20,9 @@
       "overlaysWebView": false,
       "style": "LIGHT",
       "backgroundColor": "#FBF8F1"
+    },
+    "LocalNotifications": {
+      "iconColor": "#7D1B2A"
     }
   },
   "ios": {

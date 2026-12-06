@@ -79,6 +79,9 @@
     lblFontSize: document.getElementById('lblFontSize'),
     lblLineHeight: document.getElementById('lblLineHeight'),
     lblReadWidth: document.getElementById('lblReadWidth'),
+    lblReminderState: document.getElementById('lblReminderState'),
+    btnToggleDailyReminder: document.getElementById('btnToggleDailyReminder'),
+    inputDailyReminderTime: document.getElementById('inputDailyReminderTime'),
     btnEnterFocus: document.getElementById('btnEnterFocus'),
     btnPrintChapter: document.getElementById('btnPrintChapter'),
     searchModal: document.getElementById('searchModal'),
@@ -291,6 +294,15 @@
     document.querySelectorAll('.mode-btn[data-mode-choice]').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.modeChoice === s.readingMode);
     });
+
+    if (el.lblReminderState && el.btnToggleDailyReminder && el.inputDailyReminderTime) {
+      const remOn = Boolean(s.dailyReminder);
+      const remTime = s.dailyReminderTime || '07:00';
+      el.lblReminderState.textContent = remOn ? `On · ${remTime}` : 'Off';
+      el.btnToggleDailyReminder.textContent = remOn ? '✓ Reminder On' : 'Enable Reminder';
+      el.btnToggleDailyReminder.classList.toggle('active', remOn);
+      if (el.inputDailyReminderTime.value !== remTime) el.inputDailyReminderTime.value = remTime;
+    }
   }
 
   function syncMobileNav() {
@@ -681,9 +693,16 @@
                 <div class="daily-verse-ref">${escHtml(dvRefLabel)} (${escHtml(CB.TRANSLATIONS[dvTrans].short)})</div>
                 <div class="daily-verse-theme">${escHtml(dv.note)}</div>
               </div>
-              <button class="btn-secondary" style="padding:7px 14px;font-size:12.5px;" data-jump-book="${dv.book}" data-jump-ch="${dvCh}" data-jump-v="${dvV}">
-                ${escHtml(t('readInContext'))}
-              </button>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn-secondary" id="btnShareDailyVerse" style="padding:7px 12px;font-size:12.5px;"
+                  data-share-ref="${escHtml(dvRefLabel)} (${escHtml(CB.TRANSLATIONS[dvTrans].short)})"
+                  data-share-text="${escHtml(dvText)}">
+                  ↗ Share
+                </button>
+                <button class="btn-secondary" style="padding:7px 14px;font-size:12.5px;" data-jump-book="${dv.book}" data-jump-ch="${dvCh}" data-jump-v="${dvV}">
+                  ${escHtml(t('readInContext'))}
+                </button>
+              </div>
             </div>
           </section>
 
@@ -1036,6 +1055,7 @@
             <button class="vab-btn ${noteObj || state.verseNoteOpen ? 'active' : ''}" data-vab-action="note">${noteObj ? '✎ Edit Note' : '✎ Note'}</button>
             <button class="vab-btn ${state.verseCompareOpen ? 'active' : ''}" data-vab-action="compare">⇄ Compare (${CB.TRANSLATIONS[compareTrans].short})</button>
             <button class="vab-btn" data-vab-action="copy">⎘ Copy</button>
+            <button class="vab-btn" data-vab-action="share">↗ Share</button>
             <button class="vab-btn" data-vab-action="listen">▶ Listen</button>
             <button class="vab-btn" data-vab-action="close" title="Close">✕</button>
           </div>
@@ -1668,6 +1688,23 @@
     window.print();
   });
 
+  el.btnToggleDailyReminder?.addEventListener('click', async () => {
+    const nextEnabled = !settings().dailyReminder;
+    const timeVal = el.inputDailyReminderTime?.value || settings().dailyReminderTime || '07:00';
+    const ok = await CB.Mobile?.syncDailyNotifications?.(nextEnabled, timeVal, true);
+    Storage.updateSettings({ dailyReminder: nextEnabled ? Boolean(ok) : false, dailyReminderTime: timeVal });
+    applySettingsToDOM();
+  });
+
+  el.inputDailyReminderTime?.addEventListener('change', async e => {
+    const timeVal = e.target.value || '07:00';
+    Storage.updateSettings({ dailyReminderTime: timeVal });
+    if (settings().dailyReminder) {
+      await CB.Mobile?.syncDailyNotifications?.(true, timeVal, true);
+    }
+    applySettingsToDOM();
+  });
+
   // Canon mode switcher (66-Book Standard vs 73-Book Full Canon) — works from Sidebar, Appearance Popover & Home
   function setCanonMode(mode) {
     const next = mode === '66' ? '66' : '73';
@@ -1885,6 +1922,14 @@
       openRandomChapter();
       return;
     }
+    // Home: Share Daily Verse
+    const shareDailyBtn = e.target.closest('#btnShareDailyVerse');
+    if (shareDailyBtn) {
+      const ref = shareDailyBtn.dataset.shareRef || 'The Holy Bible';
+      const txt = shareDailyBtn.dataset.shareText || '';
+      CB.Mobile?.shareVerse?.({ title: ref, text: `“${txt}” — ${ref}` });
+      return;
+    }
     // Home: Next daily verse
     if (e.target.closest('#btnNextDailyVerse')) {
       state.dailyVerseOffset = (state.dailyVerseOffset + 1) % CB.DAILY_VERSES.length;
@@ -2005,6 +2050,9 @@
         } else if (action === 'copy') {
           const ref = `${CB.getBookDisplayName(state.book, settings().translation)} ${state.chapter}:${vNum} (${CB.TRANSLATIONS[state.activeReadingTrans].short})`;
           copyText(`“${vText}” — ${ref}`);
+        } else if (action === 'share') {
+          const ref = `${CB.getBookDisplayName(state.book, settings().translation)} ${state.chapter}:${vNum} (${CB.TRANSLATIONS[state.activeReadingTrans].short})`;
+          CB.Mobile?.shareVerse?.({ title: ref, text: `“${vText}” — ${ref}` });
         } else if (action === 'listen') {
           startAudioFrom(vNum);
         } else if (action === 'close') {
@@ -2101,6 +2149,11 @@
       copyText,
       isReaderView: () => state.view === 'reader',
       stepChapter,
+      openPassage: (book, ch, v) => {
+        closeStudyDrawer();
+        if (window.innerWidth <= 960) el.appShell.classList.add('sidebar-collapsed');
+        openChapter(book, ch, v);
+      },
       goHome: () => {
         closeStudyDrawer();
         if (window.innerWidth <= 960) el.appShell.classList.add('sidebar-collapsed');
@@ -2156,6 +2209,12 @@
       renderSidebar();
       syncMobileNav();
       renderHome();
+    }
+
+    if (settings().dailyReminder) {
+      setTimeout(() => {
+        CB.Mobile?.syncDailyNotifications?.(true, settings().dailyReminderTime || '07:00', false);
+      }, 2500);
     }
   }
 

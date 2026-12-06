@@ -7,14 +7,14 @@ on:
   workflow_dispatch:
     inputs:
       version_name:
-        description: 'Release version name (e.g. 1.0.3)'
+        description: 'Release version name (e.g. 1.0.4)'
         required: true
-        default: '1.0.3'
+        default: '1.0.4'
         type: string
       version_code:
         description: 'Integer build number (increment by +1 for each store upload)'
         required: true
-        default: '3'
+        default: '4'
         type: string
 
 jobs:
@@ -22,8 +22,8 @@ jobs:
     name: Google Play Store (.aab + .apk) — 100% Offline (All 38 Editions)
     runs-on: ubuntu-latest
     env:
-      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.3' }}
-      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '3' }}
+      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.4' }}
+      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '4' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -98,16 +98,16 @@ jobs:
           cp "$APK_SRC" "The-Holy-Bible-Offline-33-Languages.apk"
           gh release create "$TAG" "The-Holy-Bible-Offline-33-Languages.apk" \
             --title "The Holy Bible ${TAG} — 100% Offline Android App (33 Languages / 38 Editions)" \
-            --notes "Complete 100% offline Android app with all 38 Bible editions (33 languages, 1,232,682 verses, including WEB, BSB, UST, BBE, KJV, DRB, Tagalog, Cebuano, Kapampangan, Ilocano & Hiligaynon) built inside. Supports both 66-book and 73-book canons. No internet required after install." \
+            --notes "Complete 100% offline Android app with all 38 Bible editions (33 languages, 1,232,682 verses, including WEB, BSB, UST, BBE, KJV, DRB, Tagalog, Cebuano, Kapampangan, Ilocano & Hiligaynon), native Share Sheet, and opt-in offline Daily Verse reminders. Supports both 66-book and 73-book canons. No internet required after install." \
             --latest || \
           gh release upload "$TAG" "The-Holy-Bible-Offline-33-Languages.apk" --clobber
 
   build-apple-appstore-ios:
-    name: Apple App Store (iOS Xcode Project / Archive) — 100% Offline (All 38 Editions)
+    name: Apple App Store (iOS Xcode Project / Auto-Upload) — 100% Offline (All 38 Editions)
     runs-on: macos-15
     env:
-      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.3' }}
-      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '3' }}
+      APP_VERSION_NAME: ${{ github.event.inputs.version_name || '1.0.4' }}
+      APP_VERSION_CODE: ${{ github.event.inputs.version_code || '4' }}
       APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
     steps:
       - uses: actions/checkout@v4
@@ -133,6 +133,94 @@ jobs:
           else
             xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build
           fi
+
+      - name: Zero-Mac Signed Archive & Auto-Upload to App Store Connect (when Apple secrets are present)
+        env:
+          APPLE_CERT_P12_BASE64: ${{ secrets.APPLE_CERT_P12_BASE64 }}
+          APPLE_CERT_PASSWORD: ${{ secrets.APPLE_CERT_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_API_PRIVATE_KEY: ${{ secrets.APPSTORE_API_PRIVATE_KEY }}
+        run: |
+          if [ -z "$APPLE_CERT_P12_BASE64" ] || [ -z "$APPLE_PROVISIONING_PROFILE_BASE64" ] || [ -z "$APPSTORE_API_KEY_ID" ] || [ -z "$APPSTORE_ISSUER_ID" ] || [ -z "$APPSTORE_API_PRIVATE_KEY" ]; then
+            echo "Apple App Store Connect signing secrets not configured yet — skipping .ipa upload (see store-assets/PARTNER_AND_WAIVER_KIT.md)."
+            exit 0
+          fi
+
+          # 1. Import Apple Distribution Certificate into temporary CI keychain
+          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+          KEYCHAIN_PASS=$(openssl rand -base64 24)
+          CERT_PATH=$RUNNER_TEMP/dist-cert.p12
+          PROFILE_PATH=$RUNNER_TEMP/profile.mobileprovision
+          echo "$APPLE_CERT_P12_BASE64" | base64 -d > "$CERT_PATH"
+          echo "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 -d > "$PROFILE_PATH"
+
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$APPLE_CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security list-keychain -d user -s "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+
+          # 2. Install Provisioning Profile & extract UUID + Name
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          PROFILE_PLIST=$RUNNER_TEMP/profile.plist
+          security cms -D -i "$PROFILE_PATH" > "$PROFILE_PLIST"
+          PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$PROFILE_PLIST")
+          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$PROFILE_PLIST")
+          TEAM_ID=$(/usr/libexec/PlistBuddy -c 'Print :TeamIdentifier:0' "$PROFILE_PLIST")
+          cp "$PROFILE_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/"${PROFILE_UUID}.mobileprovision"
+
+          # 3. Write manual ExportOptions.plist matched to the provisioning profile
+          cat <<EOF > ios/App/ExportOptions.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key>
+            <string>app-store-connect</string>
+            <key>signingStyle</key>
+            <string>manual</string>
+            <key>teamID</key>
+            <string>${TEAM_ID}</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>org.holybible.multilang</key>
+              <string>${PROFILE_NAME}</string>
+            </dict>
+            <key>uploadSymbols</key>
+            <true/>
+          </dict>
+          </plist>
+          EOF
+
+          # 4. Build Archive & Export App Store .ipa
+          cd ios/App
+          if [ -d App.xcworkspace ]; then
+            xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos \
+              -archivePath "$RUNNER_TEMP/App.xcarchive" \
+              DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+              archive
+          else
+            xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
+              -archivePath "$RUNNER_TEMP/App.xcarchive" \
+              DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Manual PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+              archive
+          fi
+
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist ExportOptions.plist \
+            -exportPath "$RUNNER_TEMP/export"
+
+          # 5. Upload .ipa straight to App Store Connect / TestFlight via official API Key
+          mkdir -p ~/private_keys
+          echo "$APPSTORE_API_PRIVATE_KEY" > ~/private_keys/AuthKey_${APPSTORE_API_KEY_ID}.p8
+          IPA_FILE=$(find "$RUNNER_TEMP/export" -name "*.ipa" | head -n 1)
+          xcrun altool --upload-app --type ios --file "$IPA_FILE" \
+            --apiKey "$APPSTORE_API_KEY_ID" --apiIssuer "$APPSTORE_ISSUER_ID"
+          echo "✓ Uploaded ${IPA_FILE} directly to App Store Connect!"
 
       - name: Upload App Store Ready iOS Xcode Workspace
         uses: actions/upload-artifact@v4
