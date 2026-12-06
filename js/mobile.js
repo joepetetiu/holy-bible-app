@@ -1,0 +1,559 @@
+(function () {
+  const CB = (window.HolyBible = window.HolyBible || {});
+  const DATA_CACHE = 'holy-bible-packs-v1';
+
+  let deferredInstallPrompt = null;
+  let modalTab = 'install'; // 'install' | 'offline'
+  let cachedIds = new Set();
+  let downloadingIds = new Set();
+  let bulkDownloading = false;
+  let bulkCancelRequested = false;
+  let bulkProgressText = '';
+  let lanInfo = null;
+  let appCallbacks = {};
+
+  function isIos() {
+    return /iphone|ipad|ipod/i.test(navigator.userAgent || '') ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+
+  function isAndroid() {
+    return /android/i.test(navigator.userAgent || '');
+  }
+
+  function isStandalone() {
+    return window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true ||
+      Boolean(window.Capacitor?.isNativePlatform?.());
+  }
+
+  function isCapacitorNative() {
+    return Boolean(window.Capacitor?.isNativePlatform?.());
+  }
+
+  function escHtml(s) {
+    return String(s || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // ---------- SERVICE WORKER & INSTALL PROMPT ----------
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
+    if (isCapacitorNative()) return; // Native Capacitor bundles files directly in APK/IPA
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+
+  window.addEventListener('beforeinstallprompt', e => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const btn = document.getElementById('btnOpenMobile');
+    if (btn) btn.classList.add('has-install');
+    if (document.getElementById('mobileModal')?.classList.contains('open')) {
+      renderMobileModal();
+    }
+  });
+
+  window.addEventListener('appinstalled', () => {
+    deferredInstallPrompt = null;
+    if (appCallbacks.showToast) appCallbacks.showToast('The Holy Bible installed on your device!');
+    if (document.getElementById('mobileModal')?.classList.contains('open')) {
+      renderMobileModal();
+    }
+  });
+
+  // ---------- DYNAMIC THEME COLOR & CAPACITOR NATIVE BRIDGE ----------
+  function syncThemeColor(theme) {
+    const colors = {
+      parchment: '#FBF8F1',
+      light: '#FFFFFF',
+      vespers: '#1A1714'
+    };
+    const hex = colors[theme] || '#7D1B2A';
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement('meta');
+      meta.name = 'theme-color';
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute('content', hex);
+
+    // Sync native Capacitor StatusBar if running inside Android / iOS native app
+    try {
+      const sb = window.Capacitor?.Plugins?.StatusBar;
+      if (sb) {
+        sb.setBackgroundColor?.({ color: hex });
+        sb.setStyle?.({ style: theme === 'vespers' ? 'DARK' : 'LIGHT' });
+      }
+    } catch {}
+  }
+
+  function initCapacitorNativeHooks() {
+    if (!isCapacitorNative()) return;
+    try {
+      window.Capacitor?.Plugins?.SplashScreen?.hide?.();
+      window.Capacitor?.Plugins?.App?.addListener?.('backButton', ({ canGoBack }) => {
+        if (appCallbacks.handleHardwareBack && appCallbacks.handleHardwareBack()) {
+          return;
+        }
+        if (canGoBack) {
+          window.history.back();
+        } else {
+          window.Capacitor?.Plugins?.App?.exitApp?.();
+        }
+      });
+    } catch {}
+  }
+
+  function triggerHaptic() {
+    try {
+      window.Capacitor?.Plugins?.Haptics?.impact?.({ style: 'LIGHT' });
+    } catch {}
+  }
+
+  // ---------- SWIPE GESTURES FOR CHAPTER TURNING ----------
+  function initSwipeGestures(canvasEl) {
+    if (!canvasEl) return;
+    let startX = 0, startY = 0, startTime = 0, tracking = false;
+
+    canvasEl.addEventListener('touchstart', e => {
+      if (e.touches.length !== 1) { tracking = false; return; }
+      // Ignore horizontal scroll strips, selects, inputs, and action bars
+      if (e.target.closest('.chapter-strip, select, input, textarea, .verse-action-bar')) {
+        tracking = false;
+        return;
+      }
+      startX = e.touches[0].clientX;
+      startY = e.touches[0].clientY;
+      startTime = Date.now();
+      tracking = true;
+    }, { passive: true });
+
+    canvasEl.addEventListener('touchend', e => {
+      if (!tracking || !e.changedTouches.length) return;
+      tracking = false;
+      if (!appCallbacks.isReaderView || !appCallbacks.isReaderView()) return;
+
+      const dx = e.changedTouches[0].clientX - startX;
+      const dy = e.changedTouches[0].clientY - startY;
+      const dt = Date.now() - startTime;
+
+      if (dt < 550 && Math.abs(dx) > 74 && Math.abs(dx) > Math.abs(dy) * 1.9) {
+        const sel = window.getSelection?.()?.toString();
+        if (sel && sel.trim().length > 0) return;
+        triggerHaptic();
+        if (dx < 0) appCallbacks.stepChapter?.(1);
+        else appCallbacks.stepChapter?.(-1);
+      }
+    }, { passive: true });
+  }
+
+  // ---------- OFFLINE CACHE INSPECTION & PACK DOWNLOADS ----------
+  async function refreshCachedPacks() {
+    cachedIds = new Set();
+    if (!('caches' in window)) return;
+    try {
+      const cache = await caches.open(DATA_CACHE);
+      const keys = await cache.keys();
+      for (const req of keys) {
+        const m = req.url.match(/\/data\/bibles\/([a-z0-9_-]+)\.js/i);
+        if (m) cachedIds.add(m[1]);
+      }
+    } catch {}
+  }
+
+  async function downloadLanguagePack(transId) {
+    if (!('caches' in window)) {
+      appCallbacks.showToast?.('Offline pack caching requires opening over HTTP/HTTPS.');
+      return;
+    }
+    downloadingIds.add(transId);
+    renderMobileModal();
+    try {
+      const url = `./data/bibles/${transId}.js`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const cache = await caches.open(DATA_CACHE);
+      await cache.put(new Request(url), res);
+      cachedIds.add(transId);
+      appCallbacks.showToast?.(`Saved ${CB.TRANSLATIONS[transId].langLabel} for offline reading!`);
+    } catch {
+      appCallbacks.showToast?.(`Could not cache ${CB.TRANSLATIONS[transId].langLabel}.`);
+    } finally {
+      downloadingIds.delete(transId);
+      renderMobileModal();
+    }
+  }
+
+  async function removeLanguagePack(transId) {
+    if (!('caches' in window)) return;
+    try {
+      const cache = await caches.open(DATA_CACHE);
+      const keys = await cache.keys();
+      for (const req of keys) {
+        if (req.url.endsWith(`/data/bibles/${transId}.js`)) {
+          await cache.delete(req);
+        }
+      }
+      cachedIds.delete(transId);
+      appCallbacks.showToast?.(`Removed ${CB.TRANSLATIONS[transId].langLabel} from offline cache.`);
+    } catch {}
+    renderMobileModal();
+  }
+
+  async function fetchLanInfo() {
+    if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return null;
+    try {
+      const res = await fetch('/api/network-info');
+      if (res.ok) return await res.json();
+    } catch {}
+    return null;
+  }
+
+  // ---------- MOBILE APP & OFFLINE PACKS MODAL ----------
+  async function openMobileModal(tab = 'install') {
+    modalTab = tab;
+    const modal = document.getElementById('mobileModal');
+    if (!modal) return;
+    modal.classList.add('open');
+    await refreshCachedPacks();
+    if (!lanInfo && !isCapacitorNative()) {
+      lanInfo = await fetchLanInfo();
+    }
+    renderMobileModal();
+  }
+
+  function closeMobileModal() {
+    document.getElementById('mobileModal')?.classList.remove('open');
+  }
+
+  function renderMobileModal() {
+    const body = document.getElementById('mobileModalBody');
+    const tabsEl = document.getElementById('mobileModalTabs');
+    if (!body || !tabsEl) return;
+
+    tabsEl.querySelectorAll('.scope-chip').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.mobileTab === modalTab);
+    });
+
+    if (modalTab === 'install') {
+      // Store-compliant native Android / iOS About & Offline Status view (never mentions rival store or browser install!)
+      if (isCapacitorNative()) {
+        body.innerHTML = `
+          <div class="mobile-status-strip">
+            <img src="icons/icon-192.png" alt="The Holy Bible App Icon" class="mobile-app-preview-icon" />
+            <div>
+              <div class="mobile-app-preview-title">The Holy Bible · 100% Offline App</div>
+              <div class="mobile-app-preview-sub">Version 1.0.0 · 33 Languages · 35 Editions · 66 &amp; 73 Books</div>
+            </div>
+          </div>
+
+          <div class="mobile-card" style="margin-bottom:12px;">
+            <h3 class="mobile-card-title">✓ All 35 Bible Editions Bundled Offline</h3>
+            <p class="mobile-card-desc">
+              Every chapter and verse across all <strong>33 languages (35 editions, 1,139,519 verses)</strong> is stored right inside this app—complete reading, search, parallel comparison, bookmarks, highlights, notes, and on-device voice narration work 100% offline with zero internet required.
+            </p>
+          </div>
+
+          <div class="mobile-card">
+            <h3 class="mobile-card-title">About, Privacy &amp; Support</h3>
+            <p class="mobile-card-desc" style="margin-bottom:10px;">
+              All included Scriptures are public-domain / open-license editions. No account, no ads, and no tracking. Bookmarks and study notes stay private on your device (with optional Cloud Sync in Study Journal).
+            </p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="vab-btn" href="privacy.html" style="text-decoration:none;">Privacy Policy</a>
+              <a class="vab-btn" href="support.html" style="text-decoration:none;">Help &amp; Support</a>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const platformBadge = isStandalone()
+          ? 'Installed App Mode (Standalone)'
+          : isIos()
+            ? 'iPhone / iPad (iOS Safari)'
+            : isAndroid()
+              ? 'Android Device'
+              : 'Desktop Browser — Ready for Android & iPhone';
+
+      const directInstallHtml = deferredInstallPrompt
+        ? `<div class="mobile-install-cta">
+            <div>
+              <strong>One-Tap Install Ready!</strong>
+              <p>Install The Holy Bible directly onto your home screen with offline reading & fullscreen layout.</p>
+            </div>
+            <button id="btnTriggerPwaInstall" class="btn-primary">Install App</button>
+          </div>`
+        : '';
+
+      const cloudSectionHtml = (lanInfo && lanInfo.hosted === 'cloudflare' && lanInfo.cloudUrl)
+        ? `<div class="mobile-card">
+            <h3 class="mobile-card-title">☁️ Hosted Live on Cloudflare Global Edge</h3>
+            <p class="mobile-card-desc">Open this HTTPS link on any Android or iPhone anywhere in the world—install to Home Screen for 100% offline reading and Cloudflare D1 Cloud Sync:</p>
+            <div class="lan-url-list">
+              <div class="lan-url-row">
+                <code class="lan-url-code">${escHtml(lanInfo.cloudUrl)}</code>
+                <button class="vab-btn" data-copy-url="${escHtml(lanInfo.cloudUrl)}">Copy Link</button>
+              </div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+              <a class="vab-btn" href="download.html" style="text-decoration:none;">📱 Share &amp; QR Code Page</a>
+              <a class="vab-btn" href="privacy.html" style="text-decoration:none;">Privacy Policy</a>
+            </div>
+          </div>`
+        : '';
+
+      const lanSectionHtml = (lanInfo && lanInfo.lanUrls && lanInfo.lanUrls.length)
+        ? `<div class="mobile-card">
+            <h3 class="mobile-card-title">📶 Open on Your Android or iPhone Right Now (Same Wi-Fi)</h3>
+            <p class="mobile-card-desc">Connect your phone to the same Wi-Fi network as this computer and enter this address in Safari (iPhone) or Chrome (Android):</p>
+            <div class="lan-url-list">
+              ${lanInfo.lanUrls.map(u => `
+                <div class="lan-url-row">
+                  <code class="lan-url-code">${escHtml(u)}</code>
+                  <button class="vab-btn" data-copy-url="${escHtml(u)}">Copy Link</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>`
+        : '';
+
+      body.innerHTML = `
+        <div class="mobile-status-strip">
+          <img src="icons/icon-192.png" alt="The Holy Bible App Icon" class="mobile-app-preview-icon" />
+          <div>
+            <div class="mobile-app-preview-title">The Holy Bible · Mobile App</div>
+            <div class="mobile-app-preview-sub">33 Languages · 35 Editions · 66 & 73 Books · ${escHtml(platformBadge)}</div>
+          </div>
+        </div>
+
+        ${directInstallHtml}
+        ${cloudSectionHtml}
+        ${lanSectionHtml}
+
+        <div class="mobile-platform-grid">
+          <div class="mobile-card">
+            <h3 class="mobile-card-title">🤖 Install on Android</h3>
+            <ol class="mobile-steps">
+              <li>Open this app in <strong>Chrome</strong> or <strong>Edge</strong> on Android.</li>
+              <li>Tap the <strong>Install App</strong> button above (or tap menu <strong>⋮</strong> → <strong>Add to Home screen / Install app</strong>).</li>
+              <li>Launches fullscreen with swipe-to-turn-chapters, bottom navigation bar, and native multi-language voice audio!</li>
+            </ol>
+          </div>
+
+          <div class="mobile-card">
+            <h3 class="mobile-card-title">🍎 Install on iPhone / iPad</h3>
+            <ol class="mobile-steps">
+              <li>Open this app in <strong>Safari</strong> on iPhone or iPad.</li>
+              <li>Tap the <strong>Share</strong> icon (<strong>⬆️</strong> at the bottom of Safari).</li>
+              <li>Scroll down and tap <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
+              <li>Opens edge-to-edge with Dynamic Island / notch safe-area layout and crimson-gold cross icon!</li>
+            </ol>
+          </div>
+        </div>
+
+        <div class="mobile-card" style="margin-top:12px;">
+          <h3 class="mobile-card-title">📦 Native Play Store (.apk / .aab) & App Store (.ipa)</h3>
+          <p class="mobile-card-desc">
+            Full <strong>Capacitor 6</strong> Android & iOS project files (<code>package.json</code>, <code>capacitor.config.json</code>, <code>scripts/prepare-mobile.mjs</code>) and a cloud <strong>GitHub Actions</strong> builder (<code>.github/workflows/build-mobile.yml</code>) are included in your project folder. See <strong>MOBILE_BUILD.md</strong> for 1-click APK/iOS build instructions.
+          </p>
+        </div>
+      `;
+    } else {
+      // Offline Language Packs Tab
+      const isFileProto = window.location.protocol === 'file:';
+      const isNative = isCapacitorNative();
+      const cacheAvailable = 'caches' in window && !isFileProto && !isNative;
+
+      if (isFileProto || isNative) {
+        body.innerHTML = `
+          <div class="mobile-card" style="margin-bottom:12px;">
+            <h3 class="mobile-card-title">✓ All 35 Bible Editions Included Offline</h3>
+            <p class="mobile-card-desc">Every language below is already built directly into this app—all 33 languages and 1,139,519 verses work 100% offline in Airplane Mode with zero downloads needed.</p>
+          </div>
+          <div class="offline-pack-list">
+            ${CB.TRANSLATION_ORDER.map(id => {
+              const tr = CB.TRANSLATIONS[id];
+              return `
+                <div class="offline-pack-row">
+                  <div>
+                    <div class="offline-pack-name">${escHtml(tr.langLabel)} <span class="dc-pill">${escHtml(tr.short)}</span></div>
+                    <div class="offline-pack-sub">${escHtml(tr.name)}</div>
+                  </div>
+                  <span class="vab-btn active" style="pointer-events:none;">✓ Offline Ready</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+        return;
+      }
+
+      const savedCount = cachedIds.size;
+      const allSaved = savedCount >= CB.TRANSLATION_ORDER.length;
+      body.innerHTML = `
+        <div class="mobile-install-cta" style="margin-bottom:12px;flex-direction:column;align-items:stretch;gap:10px;">
+          <div>
+            <strong>Offline Language Packs (${savedCount} / 35 saved on this device)</strong>
+            <p>${bulkDownloading ? escHtml(bulkProgressText || 'Saving offline Bible packs…') : 'Download any language below—or save all 35 at once—for 100% Airplane-Mode reading on Android & iPhone. Any language you open is also saved automatically.'}</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${bulkDownloading
+              ? `<button id="btnCancelBulkPack" class="vab-btn" style="padding:8px 14px;font-size:12px;">Stop Download</button>`
+              : `<button id="btnDownloadCorePack" class="btn-primary" style="padding:8px 14px;font-size:12px;" ${!cacheAvailable ? 'disabled' : ''}>Save PH + EN (8)</button>
+                 <button id="btnDownloadAllPacks" class="btn-secondary" style="padding:8px 14px;font-size:12px;" ${!cacheAvailable || allSaved ? 'disabled' : ''}>${allSaved ? '✓ All 35 Saved Offline' : 'Save All 35 Offline'}</button>`
+            }
+          </div>
+        </div>
+
+        <div class="offline-pack-list">
+          ${CB.TRANSLATION_ORDER.map(id => {
+            const tr = CB.TRANSLATIONS[id];
+            const isSaved = cachedIds.has(id);
+            const isBusy = downloadingIds.has(id);
+            return `
+              <div class="offline-pack-row">
+                <div>
+                  <div class="offline-pack-name">${escHtml(tr.langLabel)} <span class="dc-pill">${escHtml(tr.short)}</span></div>
+                  <div class="offline-pack-sub">${escHtml(tr.name)}</div>
+                </div>
+                <div>
+                  ${isBusy
+                    ? `<span class="offline-status-busy">Saving…</span>`
+                    : isSaved
+                      ? `<button class="vab-btn active" data-remove-pack="${id}" title="Remove from offline cache">✓ Saved · Remove</button>`
+                      : `<button class="vab-btn" data-save-pack="${id}" ${!cacheAvailable ? 'disabled' : ''}>↓ Save Offline</button>`
+                  }
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+  }
+
+  // ---------- MOBILE BOTTOM NAV SYNC ----------
+  function updateBottomNav(view, sidebarOpen, drawerOpen, badgeCount) {
+    const nav = document.getElementById('mobileBottomNav');
+    if (!nav) return;
+    nav.querySelectorAll('.bnav-btn').forEach(btn => {
+      const act = btn.dataset.bnav;
+      const active =
+        (act === 'home' && view === 'home' && !sidebarOpen && !drawerOpen) ||
+        (act === 'read' && view === 'reader' && !sidebarOpen && !drawerOpen) ||
+        (act === 'books' && sidebarOpen) ||
+        (act === 'journal' && drawerOpen);
+      btn.classList.toggle('active', active);
+    });
+    const badge = document.getElementById('bnavStudyBadge');
+    if (badge) {
+      badge.textContent = badgeCount > 99 ? '99+' : String(badgeCount);
+      badge.style.display = badgeCount > 0 ? 'flex' : 'none';
+    }
+  }
+
+  // ---------- INIT ----------
+  CB.Mobile = {
+    init(callbacks) {
+      appCallbacks = callbacks || {};
+      registerServiceWorker();
+      initCapacitorNativeHooks();
+      initSwipeGestures(document.getElementById('mainCanvas'));
+
+      const modal = document.getElementById('mobileModal');
+      document.getElementById('btnOpenMobile')?.addEventListener('click', () => openMobileModal('install'));
+      document.getElementById('btnCloseMobile')?.addEventListener('click', closeMobileModal);
+      modal?.addEventListener('click', e => {
+        if (e.target === modal) closeMobileModal();
+      });
+
+      document.getElementById('mobileModalTabs')?.addEventListener('click', e => {
+        const chip = e.target.closest('[data-mobile-tab]');
+        if (!chip) return;
+        modalTab = chip.dataset.mobileTab;
+        renderMobileModal();
+      });
+
+      document.getElementById('mobileModalBody')?.addEventListener('click', async e => {
+        if (e.target.closest('#btnTriggerPwaInstall') && deferredInstallPrompt) {
+          deferredInstallPrompt.prompt();
+          await deferredInstallPrompt.userChoice;
+          deferredInstallPrompt = null;
+          renderMobileModal();
+          return;
+        }
+        const copyBtn = e.target.closest('[data-copy-url]');
+        if (copyBtn) {
+          appCallbacks.copyText?.(copyBtn.dataset.copyUrl);
+          return;
+        }
+        const saveBtn = e.target.closest('[data-save-pack]');
+        if (saveBtn) {
+          downloadLanguagePack(saveBtn.dataset.savePack);
+          return;
+        }
+        const rmBtn = e.target.closest('[data-remove-pack]');
+        if (rmBtn) {
+          removeLanguagePack(rmBtn.dataset.removePack);
+          return;
+        }
+        if (e.target.closest('#btnCancelBulkPack')) {
+          bulkCancelRequested = true;
+          appCallbacks.showToast?.('Stopping offline download after current language…');
+          return;
+        }
+        if (e.target.closest('#btnDownloadCorePack') || e.target.closest('#btnDownloadAllPacks')) {
+          if (bulkDownloading) return;
+          const isAll = Boolean(e.target.closest('#btnDownloadAllPacks'));
+          const targets = isAll ? CB.TRANSLATION_ORDER : ['webc', 'kjv', 'dra', 'tgl', 'ceb', 'pam', 'ilo', 'hil'];
+          const missing = targets.filter(id => !cachedIds.has(id));
+          if (!missing.length) {
+            appCallbacks.showToast?.('Selected languages are already saved offline!');
+            return;
+          }
+          bulkDownloading = true;
+          bulkCancelRequested = false;
+          let done = 0;
+          for (const id of missing) {
+            if (bulkCancelRequested) break;
+            done++;
+            bulkProgressText = `Saving ${done} of ${missing.length}: ${CB.TRANSLATIONS[id].langLabel}…`;
+            renderMobileModal();
+            await downloadLanguagePack(id);
+          }
+          bulkDownloading = false;
+          bulkProgressText = '';
+          renderMobileModal();
+          if (!bulkCancelRequested) {
+            appCallbacks.showToast?.(isAll ? 'All 35 Bible editions are now saved 100% offline!' : 'Philippine + English offline pack ready!');
+          }
+        }
+      });
+
+      // Bottom Mobile Navigation Bar clicks
+      document.getElementById('mobileBottomNav')?.addEventListener('click', e => {
+        const btn = e.target.closest('[data-bnav]');
+        if (!btn) return;
+        triggerHaptic();
+        const act = btn.dataset.bnav;
+        if (act === 'home') appCallbacks.goHome?.();
+        else if (act === 'read') appCallbacks.goReader?.();
+        else if (act === 'books') appCallbacks.toggleSidebar?.();
+        else if (act === 'search') appCallbacks.openSearch?.();
+        else if (act === 'journal') appCallbacks.openStudy?.();
+      });
+    },
+    openModal: openMobileModal,
+    closeModal: closeMobileModal,
+    syncThemeColor,
+    updateBottomNav,
+    isModalOpen() {
+      return Boolean(document.getElementById('mobileModal')?.classList.contains('open'));
+    }
+  };
+})();

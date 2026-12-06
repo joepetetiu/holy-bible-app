@@ -1,0 +1,37 @@
+{
+  "name": "the-holy-bible-mobile",
+  "version": "1.0.0",
+  "description": "Complete Multi-Language Holy Bible (33 Languages / 35 Editions · 66 & 73-Book Canons) for Android, iPhone (iOS), and Web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "cf:build": "node scripts/build-cloudflare.mjs",
+    "cf:dry-run": "node scripts/build-cloudflare.mjs && cf deploy --prebuilt --dry-run",
+    "cf:deploy": "node scripts/build-cloudflare.mjs && cf deploy --prebuilt",
+    "cf:clean": "node scripts/build-cloudflare.mjs --clean",
+    "prepare:www": "node scripts/prepare-mobile.mjs",
+    "prepare:www:slim": "node scripts/prepare-mobile.mjs --langs=webc,kjv,dra,tgl,ceb,pam,ilo,hil,lat,spa",
+    "store:configure:android": "node scripts/configure-native-stores.mjs --platform=android",
+    "store:configure:ios": "node scripts/configure-native-stores.mjs --platform=ios",
+    "cap:sync": "npm run prepare:www && npx cap sync",
+    "android:init": "npm run prepare:www && npx cap add android && npx capacitor-assets generate --android && npm run store:configure:android && npx cap sync android",
+    "android:open": "npx cap open android",
+    "ios:init": "npm run prepare:www && npx cap add ios && npx capacitor-assets generate --ios && npm run store:configure:ios && npx cap sync ios",
+    "ios:open": "npx cap open ios"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "^6.1.0",
+    "@capacitor/app": "^7.1.2",
+    "@capacitor/core": "^7.6.11",
+    "@capacitor/haptics": "^7.0.5",
+    "@capacitor/splash-screen": "^7.0.5",
+    "@capacitor/status-bar": "^7.0.6"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/ios": "^7.6.11"
+  }
+}

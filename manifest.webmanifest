@@ -1,0 +1,38 @@
+{
+  "name": "The Holy Bible — Complete Multi-Language Scriptures",
+  "short_name": "Holy Bible",
+  "description": "Complete offline-ready Holy Bible in 33 languages (35 editions, 1.1M+ verses, supporting both 66-book standard and 73-book full canons)—for Android, iPhone, and Web.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#F4EFE4",
+  "theme_color": "#7D1B2A",
+  "categories": ["books", "education", "lifestyle"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    {
+      "name": "Continue Reading",
+      "short_name": "Read",
+      "url": "./index.html#JOH/1",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Psalm 23 (Good Shepherd)",
+      "short_name": "Psalms",
+      "url": "./index.html#PSA/23",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Home & Daily Verse",
+      "short_name": "Home",
+      "url": "./index.html#home",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
