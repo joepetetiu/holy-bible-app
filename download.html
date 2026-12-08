@@ -6,6 +6,9 @@
   <title>Download &amp; Install — The Holy Bible (33 Languages · 100% Free &amp; Offline)</title>
   <meta name="description" content="Install The Holy Bible 100% free on Android, iPhone, iPad, or Desktop. 33 languages, 38 complete editions, 66 & 73 books, offline reading & audio." />
   <meta name="theme-color" content="#7D1B2A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Holy Bible" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon-180.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
@@ -311,13 +314,13 @@
       </div>
 
       <div class="card">
-        <h2>Install on iPhone &amp; iPad (Free — 10 Seconds)</h2>
-        <p>Zero App Store fee—installs straight to your Home Screen with full safe-area layout and crimson-gold icon.</p>
+        <h2>Install on iPhone &amp; iPad (100% Offline via Safari)</h2>
+        <p>Zero App Store fee—saves straight to your Home Screen with persistent gzip-compressed offline storage (~55 MB total for all 38 Bibles).</p>
         <ol class="steps">
-          <li>Open <strong>https://the-holy-bible.jptiusiargao.workers.dev</strong> in <strong>Safari</strong>.</li>
-          <li>Tap the <strong>Share</strong> icon (<strong>⬆️</strong> at the bottom of Safari).</li>
+          <li>First tap <strong><a href="./" style="color:var(--crimson);">Open The Holy Bible App</a></strong> in <strong>Safari</strong> <em>(so you save the Bible app itself, not this page)</em>.</li>
+          <li>Tap Safari's <strong>Share</strong> icon (<strong>⬆️</strong> at the bottom of the screen).</li>
           <li>Tap <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
-          <li>Open from your Home Screen and tap <strong>📱 → Offline Packs</strong> to save your favorite Bible languages offline!</li>
+          <li>Open the new <strong>Holy Bible</strong> icon on your Home Screen <strong>once while online</strong> (~20 sec) until the banner shows <strong>✓ 100% Offline Ready (38/38)</strong> — works in Airplane Mode forever!</li>
         </ol>
       </div>
     </section>
@@ -326,7 +329,7 @@
     <section class="card apk-card" id="apkCard">
       <h2>Direct Offline Android Package (.apk — All 38 Editions Built In)</h2>
       <p id="apkDesc">
-        Want a single standalone Android <code>.apk</code> file (~80 MB) with all 38 Bible editions (including WEB, BSB, UST Easy-Read, BBE, KJV, DRB &amp; 32 world languages) already embedded offline inside the installer—ready for sharing offline or publishing free on Samsung Galaxy Store, Huawei AppGallery, and Amazon Appstore?
+        Want a single standalone, release-signed Android <code>.apk</code> file (~63 MB) with all 38 Bible editions (including WEB, BSB, UST Easy-Read, BBE, KJV, DRB &amp; 32 world languages) already embedded offline inside the installer—ready for sharing offline or publishing free on Huawei AppGallery, Amazon Appstore, and F-Droid?
       </p>
       <div id="apkActions" style="display:flex;flex-wrap:wrap;gap:10px;">
         <a id="btnDownloadApk" href="#" class="btn btn-crimson" style="display:none;">⬇ Download Android .apk (100% Offline · All 38 Editions)</a>
@@ -346,6 +349,9 @@
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script>
+    if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+    }
     const GITHUB_REPO = 'joepetetiu/holy-bible-app';
 
     const appUrl = window.location.origin + '/';

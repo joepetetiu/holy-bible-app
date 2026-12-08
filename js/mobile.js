@@ -39,12 +39,57 @@
       .replace(/"/g, '&quot;');
   }
 
-  // ---------- SERVICE WORKER & INSTALL PROMPT ----------
+  // ---------- SERVICE WORKER, PERSISTENT STORAGE & INSTALL PROMPT ----------
+  let swReady = false;
+  let storagePersisted = false;
+  let storageUsageBytes = 0;
+  let quotaHit = false;
+  let iosBannerDismissed = false;
+  let iosReadyHideTimer = null;
+
+  async function requestPersistentStorage() {
+    if (isCapacitorNative() || window.location.protocol === 'file:') return;
+    try {
+      if (navigator.storage?.persisted) {
+        storagePersisted = Boolean(await navigator.storage.persisted());
+      }
+      if (!storagePersisted && navigator.storage?.persist) {
+        storagePersisted = Boolean(await navigator.storage.persist());
+      }
+      if (navigator.storage?.estimate) {
+        const est = await navigator.storage.estimate();
+        if (est && typeof est.usage === 'number') storageUsageBytes = est.usage;
+      }
+    } catch {}
+  }
+
+  async function refreshStorageEstimate() {
+    try {
+      if (navigator.storage?.estimate) {
+        const est = await navigator.storage.estimate();
+        if (est && typeof est.usage === 'number') storageUsageBytes = est.usage;
+      }
+      if (navigator.storage?.persisted) {
+        storagePersisted = Boolean(await navigator.storage.persisted());
+      }
+    } catch {}
+  }
+
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     if (window.location.protocol !== 'http:' && window.location.protocol !== 'https:') return;
     if (isCapacitorNative()) return; // Native Capacitor bundles files directly in APK/IPA
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js', { scope: './' })
+      .then(() => navigator.serviceWorker.ready)
+      .then(() => {
+        swReady = true;
+        updateOfflineStatusPill();
+        updateIosOfflineBanner();
+        if (document.getElementById('mobileModal')?.classList.contains('open')) {
+          renderMobileModal();
+        }
+      })
+      .catch(() => {});
   }
 
   window.addEventListener('beforeinstallprompt', e => {
@@ -275,68 +320,171 @@
     }, { passive: true });
   }
 
+  // ---------- iOS SAFARI HOME SCREEN & OFFLINE SYNC BANNER ----------
+  function ensureIosOfflineBannerEl() {
+    let el = document.getElementById('iosOfflineBanner');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'iosOfflineBanner';
+      el.className = 'ios-offline-banner';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      document.body.appendChild(el);
+      el.addEventListener('click', e => {
+        if (e.target.closest('[data-dismiss-ios-banner]')) {
+          iosBannerDismissed = true;
+          try { sessionStorage.setItem('hb_ios_banner_dismissed', '1'); } catch {}
+          el.classList.remove('visible');
+          return;
+        }
+        if (e.target.closest('[data-open-offline-packs]')) {
+          openMobileModal('offline');
+        }
+      });
+    }
+    return el;
+  }
+
+  function updateIosOfflineBanner() {
+    if (isCapacitorNative() || window.location.protocol === 'file:') return;
+    if (iosBannerDismissed) return;
+    try {
+      if (sessionStorage.getItem('hb_ios_banner_dismissed') === '1') {
+        iosBannerDismissed = true;
+        return;
+      }
+    } catch {}
+
+    const total = (CB.TRANSLATION_ORDER || []).length || 38;
+    const saved = cachedIds.size;
+    const banner = ensureIosOfflineBannerEl();
+
+    // Case 1: Opened inside iPhone/iPad Safari tab (not yet added to Home Screen)
+    if (isIos() && !isStandalone()) {
+      banner.className = 'ios-offline-banner visible';
+      banner.innerHTML = `
+        <div class="ios-banner-row">
+          <div class="ios-banner-copy">
+            <strong>Save to iPhone Home Screen (100% Offline)</strong>
+            <span>Tap Safari <strong>Share (⬆️)</strong> → <strong>Add to Home Screen</strong>, then open the icon once while online to save all ${total} Bibles (~55 MB).</span>
+          </div>
+          <button class="ios-banner-close" data-dismiss-ios-banner aria-label="Dismiss">✕</button>
+        </div>
+      `;
+      return;
+    }
+
+    // Case 2: Opened as installed Home Screen PWA (iPhone/iPad or Android PWA) while caching offline library
+    if (isStandalone() && (autoCachingRunning || bulkDownloading) && saved < total) {
+      const pct = Math.min(100, Math.round((saved / total) * 100));
+      banner.className = 'ios-offline-banner visible syncing';
+      banner.innerHTML = `
+        <div class="ios-banner-row">
+          <div class="ios-banner-copy">
+            <strong>Saving Offline Bible Library (${saved} / ${total})</strong>
+            <span>Keep open ~20 sec while online so all ${total} Bibles work in Airplane Mode.</span>
+          </div>
+          <button class="ios-banner-btn" data-open-offline-packs>Status</button>
+          <button class="ios-banner-close" data-dismiss-ios-banner aria-label="Dismiss">✕</button>
+        </div>
+        <div class="ios-banner-track"><div class="ios-banner-fill" style="width:${pct}%"></div></div>
+      `;
+      return;
+    }
+
+    // Case 3: Just finished caching all 38 Bibles inside Home Screen app!
+    if (isStandalone() && saved >= total && banner.classList.contains('syncing')) {
+      banner.className = 'ios-offline-banner visible ready';
+      banner.innerHTML = `
+        <div class="ios-banner-row">
+          <div class="ios-banner-copy">
+            <strong>✓ 100% Offline Ready (${total}/${total} Bibles Saved)</strong>
+            <span>You can now read, search, compare &amp; listen in Airplane Mode anytime.</span>
+          </div>
+          <button class="ios-banner-close" data-dismiss-ios-banner aria-label="Dismiss">✕</button>
+        </div>
+      `;
+      clearTimeout(iosReadyHideTimer);
+      iosReadyHideTimer = setTimeout(() => {
+        banner.classList.remove('visible');
+      }, 5500);
+      return;
+    }
+
+    banner.classList.remove('visible');
+  }
+
   // ---------- OFFLINE CACHE INSPECTION & AUTOMATIC FULL-OFFLINE CACHING ----------
   let autoCachingRunning = false;
 
   function updateOfflineStatusPill() {
     const pill = document.getElementById('offlineStatusPill');
     const txt = document.getElementById('offlineStatusText');
-    if (!pill || !txt) return;
-
     const total = (CB.TRANSLATION_ORDER || []).length || 38;
-    if (isCapacitorNative() || window.location.protocol === 'file:') {
-      pill.classList.remove('syncing');
-      pill.classList.add('ready');
-      txt.textContent = `100% Offline (${total} Built In)`;
-      return;
+    if (pill && txt) {
+      if (isCapacitorNative() || window.location.protocol === 'file:') {
+        pill.classList.remove('syncing');
+        pill.classList.add('ready');
+        txt.textContent = `100% Offline (${total} Built In)`;
+      } else if (!('caches' in window) && !('indexedDB' in window)) {
+        pill.classList.remove('syncing');
+        pill.classList.add('ready');
+        txt.textContent = 'Offline Ready';
+      } else {
+        const saved = cachedIds.size;
+        if (saved >= total) {
+          pill.classList.remove('syncing');
+          pill.classList.add('ready');
+          txt.textContent = `100% Offline Ready (${total}/${total})`;
+        } else if (autoCachingRunning || bulkDownloading) {
+          pill.classList.remove('ready');
+          pill.classList.add('syncing');
+          txt.textContent = `Saving Offline (${saved}/${total})…`;
+        } else if (!navigator.onLine) {
+          pill.classList.remove('syncing');
+          pill.classList.add('ready');
+          txt.textContent = `Offline Mode (${saved}/${total} saved)`;
+        } else {
+          pill.classList.remove('syncing');
+          pill.classList.add('ready');
+          txt.textContent = `Offline Library (${saved}/${total})`;
+        }
+      }
     }
-
-    if (!('caches' in window)) {
-      pill.classList.remove('syncing');
-      pill.classList.add('ready');
-      txt.textContent = 'Offline Ready';
-      return;
-    }
-
-    const saved = cachedIds.size;
-    if (saved >= total) {
-      pill.classList.remove('syncing');
-      pill.classList.add('ready');
-      txt.textContent = `100% Offline Ready (${total}/${total})`;
-    } else if (autoCachingRunning || bulkDownloading) {
-      pill.classList.remove('ready');
-      pill.classList.add('syncing');
-      txt.textContent = `Saving Offline (${saved}/${total})…`;
-    } else if (!navigator.onLine) {
-      pill.classList.remove('syncing');
-      pill.classList.add('ready');
-      txt.textContent = `Offline Mode (${saved}/${total} saved)`;
-    } else {
-      pill.classList.remove('syncing');
-      pill.classList.add('ready');
-      txt.textContent = `Offline Cache (${saved}/${total})`;
-    }
+    updateIosOfflineBanner();
   }
 
   async function refreshCachedPacks() {
     cachedIds = new Set();
-    if (!('caches' in window)) {
+    if (isCapacitorNative() || window.location.protocol === 'file:') {
       updateOfflineStatusPill();
       return;
     }
+    // 1. Check compressed IndexedDB OfflineVault (primary fast/compact store for iOS Safari & Android PWA)
     try {
-      const cache = await caches.open(DATA_CACHE);
-      const keys = await cache.keys();
-      for (const req of keys) {
-        const m = req.url.match(/\/data\/bibles\/([a-z0-9_-]+)\.js/i);
-        if (m) cachedIds.add(m[1]);
+      const vaultIds = await CB.OfflineVault?.listIds?.();
+      if (Array.isArray(vaultIds)) {
+        for (const id of vaultIds) cachedIds.add(id);
       }
     } catch {}
+    // 2. Also include any packs stored in legacy CacheStorage
+    if ('caches' in window) {
+      try {
+        const cache = await caches.open(DATA_CACHE);
+        const keys = await cache.keys();
+        for (const req of keys) {
+          const m = req.url.match(/\/data\/bibles\/([a-z0-9_-]+)\.js/i);
+          if (m) cachedIds.add(m[1]);
+        }
+      } catch {}
+    }
+    await refreshStorageEstimate();
     updateOfflineStatusPill();
   }
 
   async function downloadLanguagePack(transId, silent = false) {
-    if (!('caches' in window)) {
+    const hasStore = ('indexedDB' in window && CB.OfflineVault) || ('caches' in window);
+    if (!hasStore) {
       if (!silent) appCallbacks.showToast?.('Offline pack caching requires opening over HTTP/HTTPS.');
       return false;
     }
@@ -349,14 +497,36 @@
       const url = `./data/bibles/${transId}.js`;
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const cache = await caches.open(DATA_CACHE);
-      await cache.put(new Request(url), res);
+      const jsText = await res.text();
+
+      // Store gzip-compressed inside IndexedDB (~55 MB total for all 38 Bibles — 70% smaller on iPhone!)
+      let stored = false;
+      if (CB.OfflineVault) {
+        stored = await CB.OfflineVault.saveFromBundleText(transId, jsText);
+      }
+      // Fallback to CacheStorage if IndexedDB unavailable
+      if (!stored && 'caches' in window) {
+        const cache = await caches.open(DATA_CACHE);
+        await cache.put(new Request(url), new Response(jsText, {
+          status: 200,
+          headers: { 'Content-Type': 'application/javascript; charset=utf-8' }
+        }));
+        stored = true;
+      }
+      if (!stored) throw new Error('Storage unavailable');
+
       cachedIds.add(transId);
       updateOfflineStatusPill();
       if (!silent) appCallbacks.showToast?.(`Saved ${CB.TRANSLATIONS[transId].langLabel} for offline reading!`);
       return true;
-    } catch {
-      if (!silent) appCallbacks.showToast?.(`Could not cache ${CB.TRANSLATIONS[transId].langLabel}.`);
+    } catch (err) {
+      const isQuota = err && (err.name === 'QuotaExceededError' || /quota/i.test(String(err.message || '')));
+      if (isQuota) {
+        quotaHit = true;
+        appCallbacks.showToast?.(`Device storage limit reached (${cachedIds.size} Bibles saved offline).`);
+      } else if (!silent) {
+        appCallbacks.showToast?.(`Could not save ${CB.TRANSLATIONS[transId].langLabel} offline.`);
+      }
       return false;
     } finally {
       downloadingIds.delete(transId);
@@ -368,16 +538,17 @@
   }
 
   async function autoCacheAllOfflinePacks() {
-    if (autoCachingRunning || bulkDownloading) return;
+    if (autoCachingRunning || bulkDownloading || quotaHit) return;
     if (isCapacitorNative() || window.location.protocol === 'file:') {
       updateOfflineStatusPill();
       return;
     }
-    if (!('caches' in window) || navigator.onLine === false) {
+    if ((!('indexedDB' in window) && !('caches' in window)) || navigator.onLine === false) {
       updateOfflineStatusPill();
       return;
     }
 
+    await requestPersistentStorage();
     await refreshCachedPacks();
     const allIds = CB.TRANSLATION_ORDER || [];
     if (cachedIds.size >= allIds.length) {
@@ -385,7 +556,7 @@
       return;
     }
 
-    // Prioritize active language + English & Philippine editions first, then cache all remaining editions
+    // Prioritize active language + all 6 English & 5 Philippine editions first (ready in ~5 seconds on iPhone!), then remaining 27 editions
     const active = CB.Storage?.getState?.()?.settings?.translation || 'webc';
     const priority = [active, 'webc', 'bsb', 'ust', 'bbe', 'kjv', 'dra', 'tgl', 'ceb', 'pam', 'ilo', 'hil'];
     const ordered = [
@@ -401,11 +572,11 @@
     autoCachingRunning = true;
     updateOfflineStatusPill();
 
-    // Gentle 2-way concurrency so UI stays instant while caching all 35 Bibles automatically
+    // Gentle 2-way concurrency so UI stays smooth while compressing & saving all 38 Bibles (~55 MB total)
     let cursor = 0;
     const worker = async () => {
       while (cursor < missing.length) {
-        if (navigator.onLine === false || bulkCancelRequested) break;
+        if (navigator.onLine === false || bulkCancelRequested || quotaHit) break;
         const id = missing[cursor++];
         if (!cachedIds.has(id)) {
           await downloadLanguagePack(id, true);
@@ -417,26 +588,34 @@
       await Promise.all([worker(), worker()]);
     } finally {
       autoCachingRunning = false;
+      await refreshStorageEstimate();
       updateOfflineStatusPill();
-      if (cachedIds.size >= allIds.length && document.getElementById('mobileModal')?.classList.contains('open')) {
+      if (cachedIds.size >= allIds.length && isStandalone()) {
+        appCallbacks.showToast?.(`All ${allIds.length} Bibles saved offline! Works in Airplane Mode.`);
+      }
+      if (document.getElementById('mobileModal')?.classList.contains('open')) {
         renderMobileModal();
       }
     }
   }
 
   async function removeLanguagePack(transId) {
-    if (!('caches' in window)) return;
     try {
-      const cache = await caches.open(DATA_CACHE);
-      const keys = await cache.keys();
-      for (const req of keys) {
-        if (req.url.endsWith(`/data/bibles/${transId}.js`)) {
-          await cache.delete(req);
+      await CB.OfflineVault?.remove?.(transId);
+      if ('caches' in window) {
+        const cache = await caches.open(DATA_CACHE);
+        const keys = await cache.keys();
+        for (const req of keys) {
+          if (req.url.endsWith(`/data/bibles/${transId}.js`)) {
+            await cache.delete(req);
+          }
         }
       }
       cachedIds.delete(transId);
+      quotaHit = false;
+      await refreshStorageEstimate();
       updateOfflineStatusPill();
-      appCallbacks.showToast?.(`Removed ${CB.TRANSLATIONS[transId].langLabel} from offline cache.`);
+      appCallbacks.showToast?.(`Removed ${CB.TRANSLATIONS[transId].langLabel} from offline storage.`);
     } catch {}
     renderMobileModal();
   }
@@ -586,20 +765,20 @@
           </div>
 
           <div class="mobile-card">
-            <h3 class="mobile-card-title">🍎 Install on iPhone / iPad</h3>
+            <h3 class="mobile-card-title">🍎 Install on iPhone &amp; iPad (100% Offline)</h3>
             <ol class="mobile-steps">
               <li>Open this app in <strong>Safari</strong> on iPhone or iPad.</li>
               <li>Tap the <strong>Share</strong> icon (<strong>⬆️</strong> at the bottom of Safari).</li>
-              <li>Scroll down and tap <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
-              <li>Opens edge-to-edge with Dynamic Island / notch safe-area layout and crimson-gold cross icon!</li>
+              <li>Tap <strong>Add to Home Screen</strong> → <strong>Add</strong>.</li>
+              <li><strong>Important for Airplane Mode:</strong> Open the new <strong>Holy Bible</strong> Home Screen icon once while connected to Wi-Fi/data (~20 sec) so iOS saves all <strong>38 compressed Bibles (~55 MB)</strong> permanently offline!</li>
             </ol>
           </div>
         </div>
 
         <div class="mobile-card" style="margin-top:12px;">
-          <h3 class="mobile-card-title">📦 Native Play Store (.apk / .aab) & App Store (.ipa)</h3>
+          <h3 class="mobile-card-title">📦 Native Play Store (.apk / .aab) &amp; App Store (.ipa)</h3>
           <p class="mobile-card-desc">
-            Full <strong>Capacitor 6</strong> Android & iOS project files (<code>package.json</code>, <code>capacitor.config.json</code>, <code>scripts/prepare-mobile.mjs</code>) and a cloud <strong>GitHub Actions</strong> builder (<code>.github/workflows/build-mobile.yml</code>) are included in your project folder. See <strong>MOBILE_BUILD.md</strong> for 1-click APK/iOS build instructions.
+            Full <strong>Capacitor 7</strong> Android &amp; iOS project files (<code>package.json</code>, <code>capacitor.config.json</code>, <code>scripts/prepare-mobile.mjs</code>) and a cloud <strong>GitHub Actions</strong> builder (<code>.github/workflows/build-mobile.yml</code>) are included in your repository.
           </p>
         </div>
       `;
@@ -607,7 +786,7 @@
       // Offline Language Packs Tab
       const isFileProto = window.location.protocol === 'file:';
       const isNative = isCapacitorNative();
-      const cacheAvailable = 'caches' in window && !isFileProto && !isNative;
+      const cacheAvailable = (('indexedDB' in window) || ('caches' in window)) && !isFileProto && !isNative;
 
       if (isFileProto || isNative) {
         body.innerHTML = `
@@ -636,17 +815,31 @@
       const savedCount = cachedIds.size;
       const totalEditions = CB.TRANSLATION_ORDER.length;
       const allSaved = savedCount >= totalEditions;
+      const usedMb = storageUsageBytes > 0 ? `${(storageUsageBytes / (1024 * 1024)).toFixed(1)} MB` : 'Compressed (~55 MB max)';
+      const iosTip = isIos() && !isStandalone()
+        ? `<div class="mobile-card" style="margin-bottom:12px;border-color:var(--accent-gold);">
+            <h3 class="mobile-card-title">🍎 iPhone Safari Tip</h3>
+            <p class="mobile-card-desc">Apple gives saved Home Screen apps their own separate offline storage. Tap Safari <strong>Share (⬆️) → Add to Home Screen</strong> first, then open the <strong>Holy Bible</strong> icon once while online so your iPhone keeps all 38 Bibles permanently offline.</p>
+          </div>`
+        : '';
+
       body.innerHTML = `
+        ${iosTip}
+        <div class="offline-readiness-grid">
+          <div class="readiness-chip ${swReady ? 'ok' : ''}">${swReady ? '✓' : '…'} Offline App Shell</div>
+          <div class="readiness-chip ${savedCount > 0 ? 'ok' : ''}">✓ ${savedCount}/${totalEditions} Bibles Saved</div>
+          <div class="readiness-chip ${storagePersisted ? 'ok' : ''}">${storagePersisted ? '✓ Persistent Storage' : 'ℹ Storage: ' + escHtml(usedMb)}</div>
+        </div>
         <div class="mobile-install-cta" style="margin-bottom:12px;flex-direction:column;align-items:stretch;gap:10px;">
           <div>
-            <strong>Offline Language Packs (${savedCount} / ${totalEditions} saved on this device)</strong>
-            <p>${bulkDownloading ? escHtml(bulkProgressText || 'Saving offline Bible packs…') : `Download any language below—or save all ${totalEditions} at once—for 100% Airplane-Mode reading on Android & iPhone. Any language you open is also saved automatically.`}</p>
+            <strong>Offline Language Packs (${savedCount} / ${totalEditions} saved · ${escHtml(usedMb)})</strong>
+            <p>${bulkDownloading ? escHtml(bulkProgressText || 'Saving compressed offline Bible packs…') : `Bibles are stored gzip-compressed (~55 MB total for all ${totalEditions} editions) so iPhone, iPad & Android work 100% offline in Airplane Mode.`}</p>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
             ${bulkDownloading
               ? `<button id="btnCancelBulkPack" class="vab-btn" style="padding:8px 14px;font-size:12px;">Stop Download</button>`
               : `<button id="btnDownloadCorePack" class="btn-primary" style="padding:8px 14px;font-size:12px;" ${!cacheAvailable ? 'disabled' : ''}>Save PH + EN (11)</button>
-                 <button id="btnDownloadAllPacks" class="btn-secondary" style="padding:8px 14px;font-size:12px;" ${!cacheAvailable || allSaved ? 'disabled' : ''}>${allSaved ? `✓ All ${totalEditions} Saved Offline` : `Save All ${totalEditions} Offline`}</button>`
+                 <button id="btnDownloadAllPacks" class="btn-secondary" style="padding:8px 14px;font-size:12px;" ${!cacheAvailable || allSaved ? 'disabled' : ''}>${allSaved ? `✓ All ${totalEditions} Saved Offline` : `Save All ${totalEditions} Offline (~55 MB)`}</button>`
             }
           </div>
         </div>
@@ -703,8 +896,10 @@
     init(callbacks) {
       appCallbacks = callbacks || {};
       registerServiceWorker();
+      requestPersistentStorage();
       initCapacitorNativeHooks();
       initSwipeGestures(document.getElementById('mainCanvas'));
+      setTimeout(() => updateIosOfflineBanner(), 900);
 
       const modal = document.getElementById('mobileModal');
       document.getElementById('btnOpenMobile')?.addEventListener('click', () => openMobileModal('install'));
